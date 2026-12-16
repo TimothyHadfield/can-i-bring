@@ -1,7 +1,7 @@
 # Can I Bring?: progress
 
 ## START HERE
-Built 2026-12-16 by one builder from `Code Projects/manager-data/briefs/can-i-bring-brief-2026-12-16.md` (+ the 12-15 wave brief). Polished the same night from `manager-data/briefs/minigames-polish-brief-2026-12-16.md` (review: `docs/review-2026-12-16.md`). **Live, build 4** (Settings shows "Build 4").
+Built 2026-12-16 by one builder from `Code Projects/manager-data/briefs/can-i-bring-brief-2026-12-16.md` (+ the 12-15 wave brief). Polished the same night from `manager-data/briefs/minigames-polish-brief-2026-12-16.md` (review: `docs/review-2026-12-16.md`). **Live, build 5** (Settings shows "Build 5"; build 4 = the polish, build 5 = "a cactus" not "cactus").
 
 - Live: https://timothyhadfield.github.io/can-i-bring/ (repo TimothyHadfield/can-i-bring, Pages from main / root)
 - Tim's words: `direction.md`. File map and rules for working here: `CLAUDE.md`.
@@ -15,7 +15,13 @@ Built 2026-12-16 by one builder from `Code Projects/manager-data/briefs/can-i-br
 - **Build 4 polish**: (1) **free first Yes**: each game-set round opens with one word that fits (`pickYes` in rules.mjs, ask with `seat: -1`, shown "free", not counted in asks; option `example` in game.setup, off unless passed; the app passes Settings > Game > "Free first Yes", default on; none for the asker's-name rule or a friend's rule). (2) **test reveal**: dots land one by one (right ones first, never which word), then the verdict; a winning test shows 6 dots then the rule, and the win sound waits for the dots. (3) **solo best per level** (`canibring:best`): "New best for Easy!" / "Your best for Easy: N asks".
 - Game log + challenge (`_profile` kit, game `can-i-bring`): solo = one record per rule (score = asks, low is good); one phone = one record per game (no winner of mine); online = win/loss for me. 3 achievements. PWA kit (offline, update pill), sound kit. House look from Same Word / Yacht.
 
-## Checks run (2026-12-16)
+## Checks run (2026-12-16, polish pass, build 4)
+- `npm test` 20/20 (new: free first Yes, seen failing first; 300 random games now half with the free Yes). `node tools/mutation-check.mjs` 28/28.
+- `node tests/local-ui.mjs` all ok at WebKit 393x659 + Chromium 1280x800 (free Yes shown and marked "free", 4 green dots of 6, solo "Found in 2 asks" + "New best for Easy", switch off = no free Yes, all screens no page scroll). `tests/challenge-ui.mjs` all ok.
+- LIVE: `tests/two-browsers.mjs` all ok (two phones, real Firestore, free Yes not counted), `tools/pwa-check.mjs` 18/18, Settings shows the new build, no console errors, no overflow.
+- Screenshots looked at: free Yes, dots mid-reveal and settled, round over, game over, solo over, Settings (393 and 1280).
+
+## Checks run (2026-12-16, first build)
 - `npm test`: 19 pass. Every rule checked against hand-picked Yes and No words (`tests/rules.test.mjs`, written by hand, ~400 words); test picker always gives both answers (67 rules x 40 draws); same-word block; points target; friend mode; secrecy of the rule; 300 random games.
 - `node tools/mutation-check.mjs`: 28 of 28 breaks caught (each test seen failing against broken code).
 - `node tests/local-ui.mjs http://127.0.0.1:8131/`: all ok, WebKit 393x659 and Chromium 1280x800: Tim's example (ends in R: horse = No, guitar = Yes), repeat refused, ideas, 4 of 6 test, win round, reload keeps game, first to 3, game log, friend mode, solo logged, 8 players with 16 asks fit with no page scroll.

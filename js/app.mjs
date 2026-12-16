@@ -12,7 +12,7 @@ const clamp = (v, lo, hi, d) => { v = Math.round(Number(v)); return Number.isFin
 const BUILD = (document.querySelector("script[data-version]") || { dataset: {} }).dataset.version || "0";
 const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
 const LV = [[1, "Easy"], [2, "Medium"], [3, "Hard"], [0, "Mixed"]];
-const art = (w) => (/[^s]s$/i.test(w) ? "" : /^[aeiou]/i.test(w) ? "an " : "a ");   // "a horse", "an apple", "socks"
+const art = (w) => (/[^su]s$/i.test(w) ? "" : /^[aeiou]/i.test(w) ? "an " : "a ");   // "a horse", "an apple", "socks", "a cactus"
 const lvName = (l) => (LV.find((x) => x[0] === l) || [0, "Mixed"])[1];
 
 // ------------------------------------------------------------------ storage (always try/catch)
