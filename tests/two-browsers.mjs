@@ -19,18 +19,16 @@ const shot = (p, n) => (out ? p.page.screenshot({ path: path.join(out, `${p.tag}
 const ask = async (p, w) => { await p.page.locator("#word").fill(w); await p.page.locator("[data-act=ask]").click(); };
 const asks = (p) => p.page.evaluate(() => (window.CanIBring.snap && window.CanIBring.snap.pub ? window.CanIBring.snap.pub.asks.length : -1));
 const H = await mk("host"), F = await mk("friend");
-let code = "";
+let code = ""; const HN = "Ho" + Math.floor(1000 + Math.random() * 9000);
 try {
-  await H.page.click("[data-act=online]"); await H.page.fill("#netName", "Hosty"); await H.page.click("[data-act=netcreate]");
+  await H.page.click("[data-act=online]"); await H.page.fill("#netName", HN); await H.page.click("[data-act=netcreate]");
   await H.page.waitForSelector("#netCodeShow"); code = (await H.page.textContent("#netCodeShow")).trim();
   ok(/^\d{2}$|^[A-Z0-9]{5}$/.test(code), "room made, code " + code);
   await F.page.click("[data-act=online]"); await F.page.fill("#netName", "Frendo");
   await F.page.waitForSelector("[data-online-find]"); await F.page.click("[data-online-find]");
-  const row = F.page.getByText(code, { exact: false }).first();
-  await row.waitFor({ state: "visible", timeout: 30000 }); ok(true, "Find players lists the host's room");
-  await shot(F, "0-find");
-  await row.click();
-  await H.page.waitForFunction(() => /Frendo/.test(document.querySelector(".net-people").textContent));
+  const join = F.page.locator(`#online-find [data-room="${code}"]`);
+  await join.waitFor({ state: "visible", timeout: 30000 }); await join.click();  ok(true, "Find players lists the host's room, and one tap joins it");
+  await shot(F, "0-find");  await H.page.waitForFunction(() => /Frendo/.test(document.querySelector(".net-people").textContent));
   ok(true, "the friend joined from Find players and shows in the host's lobby");
   await H.page.click("[data-act=nettarget][data-d='-1']");
   await F.page.waitForFunction(() => /first to 2 points/.test(document.querySelector(".setup").textContent));
@@ -38,7 +36,7 @@ try {
   await shot(H, "1-lobby"); await shot(F, "1-lobby");
   await H.page.click("[data-act=netstart]");
   await H.page.waitForSelector("#word"); await F.page.waitForSelector(".game");
-  ok(/Waiting for Hosty/.test(await F.page.textContent(".say")), "host first; the friend waits");
+  ok(new RegExp("Waiting for " + HN).test(await F.page.textContent(".say")), "host first; the friend waits");
   await ask(H, "a horse");
   await F.page.waitForSelector("#word");
   ok(/horse/.test(await F.page.textContent(".cols")), "the friend sees the host's ask on the list");

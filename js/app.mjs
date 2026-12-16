@@ -181,12 +181,16 @@ function afterMove(a) {
   }
 }
 
+// Redraw #v-play only when it changed: an identical redraw would swap the buttons under a finger
+// mid-tap (online snapshots arrive often) and lose the tap.
+function paint(html) { const el = $("#v-play"); if (el._h === html && el.firstChild) return false; el._h = html; el.innerHTML = html; return true; }
+
 // ------------------------------------------------------------------ home
 function seg(name, cur, items) { return `<div class="seg">${items.map(([id, t]) => `<button data-${name}="${id}" aria-pressed="${cur === id}">${t}</button>`).join("")}</div>`; }
 function renderHome() {
   const n = settings.players, friend = settings.who === "friend";
   const names = `<div class="names">${Array.from({ length: n }, (_, i) => `<input class="txt" data-name="${i}" maxlength="12" placeholder="Player ${i + 1}" value="${esc(settings.names[i] || "")}" aria-label="Name of player ${i + 1}">`).join("")}</div>`;
-  $("#v-play").innerHTML = `<div class="setup">
+  paint(`<div class="setup">
     <div class="hero"><img src="icon.svg" alt=""><h1>Can I Bring?</h1></div>
     <div class="two"><button class="btn big warm" data-act="online">Online<span class="sub">own phones</span></button><button class="btn big" data-act="solo">Solo<span class="sub">practice</span></button></div>
     <div class="lbl-row"><span class="label">One phone</span><button class="q" data-act="rules" aria-label="How to play">?</button></div>
@@ -200,11 +204,11 @@ function renderHome() {
     ${friend ? `<div class="muted small" style="text-align:center">${esc(settings.names[0] || "Player 1")} sets the first rule. Whoever guesses it sets the next.</div>` : ""}
     <button class="btn big primary" data-act="local" ${friend && n < 3 ? "disabled" : ""}>Start<span class="sub">${friend && n < 3 ? "a friend's rule needs 3 players" : "pass the phone around"}</span></button>
     <div class="links"><button class="btn small ghost" data-act="rules">How to play</button><button class="btn small ghost pf-open" data-act="stats">${Profile ? Profile.avatarSVG(Profile.avatar, 22) : ""}My stats</button></div>
-  </div>`;
+  </div>`);
 }
 function renderSoloHome() {
   const nm = settings.soloName || (Profile && Profile.name) || "";
-  $("#v-play").innerHTML = `<div class="setup">
+  paint(`<div class="setup">
     <div class="hero"><img src="icon.svg" alt=""><h1>Can I Bring?</h1></div>
     <p class="muted small" style="text-align:center;margin:0">Just you and a hidden rule. Find it in as few asks as you can.</p>
     <span class="label">Rules</span>
@@ -213,7 +217,7 @@ function renderSoloHome() {
     <div data-pf-challenge></div>
     <button class="btn big primary" data-act="solostart">Start</button>
     <button class="btn small ghost" data-act="home">Back</button>
-  </div>`;
+  </div>`);
   if (Profile && Profile.refreshChallenge) Profile.refreshChallenge();
 }
 function renderOnlineHome() {
@@ -244,7 +248,7 @@ function renderOnlineHome() {
       ${NET.msg ? `<p class="bad small" style="text-align:center">${esc(NET.msg)}</p>` : ""}
       <button class="btn small ghost" data-act="home">Back</button>`;
   }
-  $("#v-play").innerHTML = `<div class="setup"><div class="hero"><img src="icon.svg" alt=""><h1>Can I Bring?</h1></div>${body}</div>`;
+  paint(`<div class="setup"><div class="hero"><img src="icon.svg" alt=""><h1>Can I Bring?</h1></div>${body}</div>`);
   if (!s && !NET.finder) loadNet().catch(() => {});   // brings the "Find players" button
 }
 
@@ -328,7 +332,7 @@ function renderGame(keepInput) {
   const chips = solo ? "" : `<div class="who-row${p.people.length > 4 ? " many" : ""}">${p.people.map((i) => `<span class="pchip${i === p.cur && p.phase === "play" && !p.pending ? " cur" : ""}${i === p.maker ? " maker" : ""}${i === v.me ? " me" : ""}"><span>${nm(i)}${i === p.maker ? " ✎" : ""}</span><b>${p.scores[i]}</b></span>`).join("")}</div>`;
   const chip = solo ? `<span class="need">${lvName(p.level)}</span>` : `<span class="need" title="Points to win">First to ${p.target}</span>`;
   const old = $("#word"), keep = old ? { v: old.value, f: document.activeElement === old } : null;
-  $("#v-play").innerHTML = `<div class="game">
+  paint(`<div class="game">
     <div class="topbar"><span class="rnd">${solo ? "Rule" : "Round"}<b>${p.round}</b></span><span class="phase">${phase}</span>${v.code ? `<span class="code-tag">${esc(v.code)}</span>` : ""}${chip}<span data-pf-mark="${v.mode === "online" ? "online" : "g"}">${Profile && Profile.markHTML ? Profile.markHTML(v.mode === "online" ? "online" : "g") : ""}</span><button class="q" data-act="rules" aria-label="How to play">?</button></div>
     ${chips}
     <div class="stage" aria-live="polite">${stage}</div>
@@ -336,7 +340,7 @@ function renderGame(keepInput) {
     <div class="say-err" role="alert">${esc(err)}</div>
     ${tools}
     <div class="list-wrap">${listHTML(p, solo)}</div>
-  </div>`;
+  </div>`);
   const inp = $("#word");
   if (inp && keep && (keepInput || keep.v)) { inp.value = keep.v; if (keep.f) inp.focus(); }
 }
