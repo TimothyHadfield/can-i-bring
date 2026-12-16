@@ -1,13 +1,53 @@
 # Can I Bring?: progress
 
 ## START HERE
-Being built 2026-12-16 from `Code Projects/manager-data/briefs/can-i-bring-brief-2026-12-16.md`. Nothing live yet.
+Built 2026-12-16 by one builder from `Code Projects/manager-data/briefs/can-i-bring-brief-2026-12-16.md` (+ the 12-15 wave brief). **Live, build 3** (Settings shows "Build 3"); code commit `53776ff`.
+
+- Live: https://timothyhadfield.github.io/can-i-bring/ (repo TimothyHadfield/can-i-bring, Pages from main / root)
+- Tim's words: `direction.md`. File map and rules for working here: `CLAUDE.md`.
+- The game: a secret rule about the word (ends in R, has a double letter...). Players take turns asking "Can I bring a ___?" and get Yes / No at once; every ask goes on a shared Yes / No list. On your turn you may guess instead: a 6-word test, all 6 right wins the round. First to the points target wins.
+
+## What is built
+- **Rule library** (`js/rules.mjs`): 67 rules a computer can check, Easy 21 / Medium 27 / Hard 19 (letters, endings, lengths, vowels, double letters, ABC order, same first and last letter, starts like the asker's name, ...). No syllable rule (no reliable counter) and no "plural" rule (unreliable); "Ends in S" stands in. The name rule is skipped when a player's initial has fewer than 4 words in the list (X, for one).
+- **Words** (`js/words.mjs`): 446 things to bring, one word each, letters only. Every rule has at least 7 Yes and 7 No words in it (tested). Used for "Need ideas?" (3 fresh words) and the guess test.
+- **Guess test**: 6 words not asked yet, 2-4 of them Yes (always both answers). All right = point + the rule shown; otherwise "k of 6 right" and the turn passes. Word cleaning: capitals, spaces, punctuation, accents and a leading "a / an / the / some / my" don't count. Same word twice is refused with "Already asked: horse was a No."
+- **Modes**: one phone (2-8 names, points target 1-10, default 3, Easy / Medium / Hard / Mixed); **a friend sets the rule** (one phone, 3+ players: cover screen, the maker types the rule, taps Yes / No per ask and Right / Wrong per spoken guess; the winner sets the next rule); **solo practice** (counts asks, Challenge switch: giving up or quitting = a loss); **online** with the shared `_online` kit (2-digit codes, **Find players** button wired, host picks level and target in the lobby, gameId `can-i-bring`, empty seats sit out, an away player's seat asks random words after the kit's 60 s timeout).
+- Game log + challenge (`_profile` kit, game `can-i-bring`): solo = one record per rule (score = asks, low is good); one phone = one record per game (no winner of mine); online = win/loss for me. 3 achievements. PWA kit (offline, update pill), sound kit. House look from Same Word / Yacht.
+
+## Checks run (2026-12-16)
+- `npm test`: 19 pass. Every rule checked against hand-picked Yes and No words (`tests/rules.test.mjs`, written by hand, ~400 words); test picker always gives both answers (67 rules x 40 draws); same-word block; points target; friend mode; secrecy of the rule; 300 random games.
+- `node tools/mutation-check.mjs`: 28 of 28 breaks caught (each test seen failing against broken code).
+- `node tests/local-ui.mjs http://127.0.0.1:8131/`: all ok, WebKit 393x659 and Chromium 1280x800: Tim's example (ends in R: horse = No, guitar = Yes), repeat refused, ideas, 4 of 6 test, win round, reload keeps game, first to 3, game log, friend mode, solo logged, 8 players with 16 asks fit with no page scroll.
+- `node tests/challenge-ui.mjs http://127.0.0.1:8131/`: all ok (switch, mark, quit = loss, resume, regular game record).
+- `node tests/two-browsers.mjs https://timothyhadfield.github.io/can-i-bring/`: all ok on the LIVE site, WebKit, two phones on real Firestore: Find players lists the room and one tap joins, lobby target, turns, both lists match, repeat refused, test watched by the host, "3 of 6" on both, give up shows the rule on both, every answer matches the rule, next round on both.
+- `node tools/pwa-check.mjs`: 18/18 (WebKit, live).
+- Screenshots looked at: home, online, lobby, table, test, round over, game over, solo, 8 players (393) and table with ideas (1280).
+
+## NOT verified
+- A real iPhone (only Safari's engine headless); the iOS keyboard over the ask box.
+- Online with 3+ phones, an online win to the target (unit-tested and one-phone-tested only), a player leaving mid-game, host hand-over.
+- Online free-quota cost per game not measured with the kit's cost tool (one move per ask; small).
+- Find players: rooms from browsers closed in the lobby stay on the list up to 7 minutes (the kit's rule; seen during testing).
+
+## Decisions waiting for Tim (defaults are in place)
+1. Name "Can I Bring?" (repo `can-i-bring`).
+2. Default rule level Easy; points target 3.
+3. In "a friend sets the rule", whoever guesses it sets the next rule (if nobody does, the next player).
+4. "Give up" button for everyone on their turn (shows the rule, no point, next round).
+5. Achievements: "Packed", "Mind reader" (solo in 6 asks or fewer), "Rule breaker" (Hard solo).
+6. Icon: amber picnic basket with a blue "?" on navy.
 
 ## Standing instructions
 - No commercial version's name, wording or look.
+- Kit files are unchanged copies (list in CLAUDE.md). online.js stamp 9e5f984d.
+- Bump `data-version` and every `?v=` in index.html on each deploy.
+- Rule fixtures are hand-written; never generate them from the rule code.
 
 ## Traps
 - The parent folder is not a repo: run git only inside `Can_I_Bring` (or its worktree).
+- `#v-play` is redrawn through `paint()`, which skips identical HTML: online snapshots arrive often and a full redraw swapped the Ask button mid-tap (the friend's ask was lost in the first online run).
+- The Find players rows are buttons with `data-room="<code>"` inside `#online-find` (tests click that).
+- `tests/two-browsers.mjs` uses the real shared Firestore (a throwaway room). Don't loop it.
 
 ## Rejected
 - (none yet)

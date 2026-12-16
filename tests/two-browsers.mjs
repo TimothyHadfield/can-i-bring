@@ -63,7 +63,8 @@ try {
   ok(res === "miss" || res === "win", "both phones get the test result: " + res);
   if (res === "miss") {
     const m = (await H.page.textContent(".stage")).match(/(\d) of 6/);
-    ok(m && /\d of 6/.test(await F.page.textContent(".stage")), "both see how many were right: " + (m && m[1]));
+    const fm = await F.page.waitForFunction(() => (document.querySelector(".stage").textContent.match(/(\d) of 6/) || [])[1]).then((h) => h.jsonValue(), () => null);
+    ok(m && fm === m[1], "both see how many were right: " + (m && m[1]) + " / " + fm);
     await H.page.click("[data-act=giveup]");
   }
   for (const p of [H, F]) await p.page.waitForSelector(".rule-box");

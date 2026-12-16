@@ -8,5 +8,6 @@ Read progress.md first, and direction.md for Tim's words. Tim's global rules and
 - Online: shared kit `_online`, Firestore `th-board-games`, gameId `can-i-bring`. Never write to live Firestore from unit tests.
 - Kit copies, unchanged (`-text` in .gitattributes): js/online.js, js/fx.js, js/profile.js, js/pwa.js, sw.js, css/profile.css, tools/make-icons.mjs, tools/pwa-check.mjs. Update by re-copying from `Board and Card Games/_<kit>/`. online.js is loaded as `online.js?v=<stamp>` (`node _online/tools/stamp.mjs`).
 - Bump `data-version` on the pwa.js tag in index.html and every `?v=` together on each deploy that changes files.
+- UI / online / offline checks: `tests/local-ui.mjs <url>`, `tests/challenge-ui.mjs <url>`, `tests/two-browsers.mjs <live url>` (real Firestore), `node tools/pwa-check.mjs`.
 - Rule fixtures in `tests/rules.test.mjs` are written by hand: never generate them with the rule code.
 - No commercial version's name, wording or look anywhere.
