@@ -116,6 +116,13 @@ nav.tabs .brand { display: none; }
 .rule-box { font-size: 20px; font-weight: 850; color: var(--accent-warm); max-width: 30ch; overflow-wrap: anywhere; animation: pop .45s ease-out; }
 .stage .result { font-size: 18px; font-weight: 850; }
 .stage .result.win { color: var(--good); }
+/* the test result: one dot per word, right ones first, landing one at a time; then the verdict */
+.dots { display: flex; gap: 7px; justify-content: center; }
+.dots i { width: 15px; height: 15px; border-radius: 50%; background: var(--line); }
+.dots i.hit { background: var(--good); box-shadow: 0 0 8px rgba(110,231,168,.45); }
+.dots.anim i { animation: dot .28s ease-out both; animation-delay: calc(var(--k) * var(--step)); }
+@keyframes dot { 0% { transform: scale(0); opacity: 0; } 65% { transform: scale(1.35); opacity: 1; } 100% { transform: scale(1); } }
+.stage.anim .late { animation: pop .45s ease-out both; animation-delay: var(--late); }
 .judge { display: flex; gap: 8px; width: 100%; max-width: 360px; }
 .judge .btn { flex: 1; }
 .btn.yes { background: rgba(110,231,168,.14); border-color: var(--good); color: var(--good); }
@@ -189,4 +196,4 @@ nav.tabs .brand { display: none; }
   .game { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto auto auto; grid-template-areas: "top list" "who list" "stage list" "say list" "err list" "tools list"; max-width: none; column-gap: 10px; }
   .topbar { grid-area: top; } .who-row { grid-area: who; } .stage { grid-area: stage; min-height: 0; } .say, .cover { grid-area: say; } .say-err { grid-area: err; } .tools { grid-area: tools; } .list-wrap { grid-area: list; }
 }
-@media (prefers-reduced-motion: reduce) { .ans, .rule-box { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ans, .rule-box, .dots.anim i, .stage.anim .late { animation: none; } }

@@ -7,7 +7,7 @@
 // mark each one; all right = you win the round (a point) and the rule is shown; otherwise you are told how
 // many were right and the turn passes. First to `target` points wins the game (target 0 = solo, no end).
 // Phases: "rule" (the maker is typing) · "play" · "over" (round over, the rule shown) · "won" (game over).
-import { wordKey, cleanWord, wordProblem, answer, pickRule, pickTest, ideas, ruleById, LEVELS } from "./rules.mjs";
+import { wordKey, cleanWord, wordProblem, answer, pickRule, pickTest, pickYes, ideas, ruleById, LEVELS } from "./rules.mjs";
 
 const clean = (s, n) => String(s == null ? "" : s).replace(/\s+/g, " ").trim().slice(0, n);
 export const MIN_PLAYERS = 2, MAX_PLAYERS = 8, RULE_LEN = 80;
@@ -26,12 +26,14 @@ function newRound(s, rng) {
     const r = pickRule(s.level, s.people.map((i) => s.names[i]), s.used, rng);
     s.rule = r.id; s.used.push(r.id); if (s.used.length > 40) s.used.shift();
     s.phase = "play";
+    const ex = s.example ? pickYes(r, rng) : "";   // the free first Yes, like a picnic leader's own example
+    if (ex) s.asks.push({ seat: -1, w: ex, key: wordKey(ex), yes: true });
   } else { s.rule = ""; s.phase = "rule"; }
 }
 
 function endRound(s, by) {
   const r = s.kind === "auto" ? ruleById(s.rule) : null;
-  s.reveal = { text: r ? r.text : s.rule, level: r ? r.level : 0, by, asks: s.asks.length, tries: s.tries };
+  s.reveal = { text: r ? r.text : s.rule, level: r ? r.level : 0, by, asks: s.asks.filter((a) => a.seat >= 0).length, tries: s.tries };
   s.test = null; s.pending = null; s.skip = [];
   if (by >= 0) {
     s.scores[by]++;
@@ -57,6 +59,7 @@ export const game = {
       maker: kind === "friend" ? (people.includes(o.maker) ? o.maker : people[0]) : -1,
       scores: Array(n).fill(0), round: 0, starter: -1, cur: -1, rule: "", used: [], asks: [], test: null, pending: null,
       last: null, reveal: null, tries: 0, phase: "play", winner: -1, gameNo: 1, skip: [],
+      example: o.example === true,   // a free first Yes each round (game-set rules only)
     };
     newRound(s, rng);
     return s;

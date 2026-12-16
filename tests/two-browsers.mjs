@@ -17,7 +17,7 @@ if (engine !== "webkit") delete dev.isMobile;
 const mk = async (tag) => { const ctx = await b.newContext(dev), page = await ctx.newPage(); page.setDefaultTimeout(30000); const errs = []; page.on("pageerror", (e) => errs.push(e.message)); page.on("console", (m) => { if (m.type() === "error") errs.push(m.text()); }); await page.goto(url); await page.waitForFunction(() => window.CanIBring); return { page, errs, tag }; };
 const shot = (p, n) => (out ? p.page.screenshot({ path: path.join(out, `${p.tag}-${n}.png`) }) : null);
 const ask = async (p, w) => { await p.page.locator("#word").fill(w); await p.page.locator("[data-act=ask]").click(); };
-const asks = (p) => p.page.evaluate(() => (window.CanIBring.snap && window.CanIBring.snap.pub ? window.CanIBring.snap.pub.asks.length : -1));
+const asks = (p) => p.page.evaluate(() => (window.CanIBring.snap && window.CanIBring.snap.pub ? window.CanIBring.snap.pub.asks.filter((a) => a.seat >= 0).length : -1));   // the free first Yes isn't a player's ask
 const H = await mk("host"), F = await mk("friend");
 let code = ""; const HN = "Ho" + Math.floor(1000 + Math.random() * 9000);
 try {

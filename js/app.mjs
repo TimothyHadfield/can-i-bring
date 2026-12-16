@@ -21,7 +21,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode */ } },
   del(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } },
 };
-const SET_DEF = { players: 3, names: [], level: 1, target: 3, who: "game", netName: "", soloName: "" };
+const SET_DEF = { players: 3, names: [], level: 1, target: 3, who: "game", netName: "", soloName: "", example: true };
 const settings = Object.assign({}, SET_DEF, store.get("canibring:settings", {}));
 settings.players = clamp(settings.players, MIN_PLAYERS, MAX_PLAYERS, 3);
 settings.target = clamp(settings.target, 1, 10, 3);
@@ -56,7 +56,7 @@ function startLocal(solo) {
   else for (let i = 0; i < settings.players; i++) seats.push({ kind: "human", name: (settings.names[i] || "").trim().slice(0, 12) || "Player " + (i + 1) });
   const friend = !solo && settings.who === "friend";
   if (friend && seats.length < 3) { toast("A friend's rule needs at least 3 players."); return; }
-  L = { s: game.setup(seats.length, { kind: friend ? "friend" : "auto", level: settings.level, target: settings.target, maker: 0 }, Math.random, seats), gid: Date.now().toString(36), solo: !!solo };
+  L = { s: game.setup(seats.length, { kind: friend ? "friend" : "auto", level: settings.level, target: settings.target, maker: 0, example: settings.example !== false }, Math.random, seats), gid: Date.now().toString(36), solo: !!solo };
   uncovered = false; err = ""; idea = null; saveLocal(); renderPlay();
 }
 async function quitLocal() {
@@ -110,7 +110,7 @@ async function netGo(kind) {
   try {
     const o = await loadNet();
     r = kind === "create"
-      ? await o.createRoom({ name, seats: ["human"].concat(Array(MAX_PLAYERS - 1).fill("empty")), options: { kind: "auto", level: settings.level, target: settings.target } })
+      ? await o.createRoom({ name, seats: ["human"].concat(Array(MAX_PLAYERS - 1).fill("empty")), options: { kind: "auto", level: settings.level, target: settings.target, example: settings.example !== false } })
       : await o.joinRoom(code, name);
   } catch (e) { r = { ok: false, message: "Online play couldn't load. Check your internet and try again." }; }
   NET.busy = false;
@@ -164,6 +164,32 @@ function recordEnd(v) {
   } catch (e) { /* ignore */ }
 }
 
+// The test result is revealed one dot at a time (right answers first, so it never shows WHICH were wrong),
+// then the verdict. Each result animates once; later redraws show it at rest.
+const REVEAL = new Map();   // reveal key -> time first shown
+const motionOn = () => !FX || FX.settings.animations !== false;
+const stepMs = () => (FX && FX.settings.animSpeed === "fast" ? 80 : 140);
+const revealMs = (of) => (motionOn() ? of * stepMs() + 250 : 0);
+function testKey(v) { const p = v.p; return v.key + ":" + p.gameNo + ":" + p.round + ":" + p.tries; }
+function revealFresh(k, right, of) {
+  if (!REVEAL.has(k)) {
+    REVEAL.set(k, Date.now());
+    if (motionOn()) for (let i = 0; i < of; i++) setTimeout(() => FX && FX.play(i < right ? "tick" : "pop"), i * stepMs());
+    if (right < of) setTimeout(() => FX && FX.play("error"), revealMs(of));
+  }
+  return motionOn() && Date.now() - REVEAL.get(k) < revealMs(of) + 400;
+}
+function dotsHTML(right, of, anim) {
+  return `<div class="dots${anim ? " anim" : ""}" style="--step:${stepMs()}ms" aria-label="${right} of ${of} right">${Array.from({ length: of }, (_, i) => `<i class="${i < right ? "hit" : ""}" style="--k:${i}"></i>`).join("")}</div>`;
+}
+// Solo bests, per rule level: { level: { asks, key } } (key = the record that set it).
+const bests = () => store.get("canibring:best", {}) || {};
+function saveBest(v) {
+  const p = v.p, r = p.reveal; if (!r || r.by < 0) return;
+  const b = bests(), cur = b[p.level];
+  if (!cur || r.asks < cur.asks) { b[p.level] = { asks: r.asks, key: recKey(v) }; store.set("canibring:best", b); }
+}
+
 // sounds + records after any change (local move or a new online snapshot)
 function afterMove(a) {
   const v = view(); if (!v) return;
@@ -171,13 +197,13 @@ function afterMove(a) {
   if (k !== seenKey) { seenKey = k; seenAsks = n; }
   else if (n > seenAsks) { seenAsks = n; const yes = p.asks.at(-1).yes; FX && FX.play(yes ? "place" : "error"); }
   if (p.phase === "over" || p.phase === "won") {
-    const rk = recKey(v);
+    const rk = recKey(v), wait = p.kind === "auto" && p.reveal && p.reveal.by >= 0 ? revealMs(6) : 0;   // let the dots land first
     if (v.mode === "solo" || p.phase === "won") {
       if (!recorded().includes(rk)) {
-        recordEnd(v);
-        if (p.reveal && p.reveal.by >= 0) { FX && FX.play("ding"); if (p.phase === "won" || v.mode === "solo") setTimeout(() => FX && FX.celebrate({ kind: "win" }), 150); }
+        recordEnd(v); if (v.mode === "solo") saveBest(v);
+        if (p.reveal && p.reveal.by >= 0) setTimeout(() => { FX && FX.play("ding"); if (p.phase === "won" || v.mode === "solo") setTimeout(() => FX && FX.celebrate({ kind: "win" }), 150); }, wait);
       }
-    } else if (a && p.reveal && p.reveal.by >= 0) FX && FX.play("ding");
+    } else if (a && p.reveal && p.reveal.by >= 0) setTimeout(() => FX && FX.play("ding"), wait);
   }
 }
 
@@ -257,7 +283,7 @@ function listHTML(p, solo) {
   const col = (yes) => {
     const items = p.asks.map((a, i) => ({ a, i })).filter((x) => x.a.yes === yes).reverse();
     return `<div class="col ${yes ? "y" : "n"}"><h4><span>${yes ? "Yes" : "No"}</span><span class="num">${items.length || ""}</span></h4>${items.length
-      ? items.map((x) => `<div class="it${x.i === p.asks.length - 1 ? " new" : ""}"><span class="w">${esc(x.a.w)}</span>${solo ? "" : `<span class="by">${esc(p.names[x.a.seat])}</span>`}</div>`).join("")
+      ? items.map((x) => `<div class="it${x.i === p.asks.length - 1 ? " new" : ""}"><span class="w">${esc(x.a.w)}</span>${x.a.seat < 0 ? `<span class="by">free</span>` : solo ? "" : `<span class="by">${esc(p.names[x.a.seat])}</span>`}</div>`).join("")
       : `<div class="empty">${yes ? "Things you can bring" : "Things you can't"}</div>`}</div>`;
   };
   return `<div class="cols">${col(true)}${col(false)}</div>`;
@@ -275,7 +301,7 @@ function renderGame(keepInput) {
   logSync(v);
   const nm = (i) => esc(names[i]);
   const myTurn = mine(v, p.cur) && p.phase === "play" && !p.pending;
-  let stage = "", say = "", tools = "", phase = "";
+  let stage = "", say = "", tools = "", phase = "", stageCls = "", stageVar = "";
   const lastAsk = p.asks.at(-1);
   if (p.phase === "rule") {
     const mk = p.maker, canMk = v.mode !== "online" || v.me === mk;
@@ -306,9 +332,14 @@ function renderGame(keepInput) {
     const done = live && marks && marks.every((x) => x !== null);
     say = live ? `<div class="cover"><button class="btn big warm" data-act="check" ${done ? "" : "disabled"}>Check<span class="sub">${marks ? marks.filter((x) => x !== null).length : 0} of ${t.words.length} marked</span></button></div>` : `<div class="say"><div class="wait">Waiting for ${nm(t.seat)}</div></div>`;
   } else if (p.phase === "play") {
-    phase = solo ? (p.asks.length ? plural(p.asks.length, "ask") : "Find the rule") : (myTurn && v.mode === "online" ? "Your turn" : nm(p.cur) + "'s turn");
+    const real = p.asks.filter((x) => x.seat >= 0).length;
+    phase = solo ? (real ? plural(real, "ask") : "Find the rule") : (myTurn && v.mode === "online" ? "Your turn" : nm(p.cur) + "'s turn");
     if (p.last && p.last.said) stage = `<div class="q-line">${nm(p.last.seat)}'s guess was wrong.</div><div class="hint">Keep asking.</div>`;
-    else if (p.last) stage = `<div class="q-line">${solo ? "Your" : nm(p.last.seat) + "'s"} test: <span class="w">${p.last.right} of ${p.last.of}</span> right.</div><div class="hint">Not quite. ${solo ? "Ask some more." : "The turn passes."}</div>`;
+    else if (p.last) {
+      const anim = revealFresh(testKey(v), p.last.right, p.last.of);
+      stageCls = anim ? " anim" : ""; stageVar = `--late:${revealMs(p.last.of)}ms`;
+      stage = `${dotsHTML(p.last.right, p.last.of, anim)}<div class="q-line late">${solo ? "Your" : nm(p.last.seat) + "'s"} test: <span class="w">${p.last.right} of ${p.last.of}</span> right.</div><div class="hint late">Not quite. ${solo ? "Ask some more." : "The turn passes."}</div>`;
+    } else if (lastAsk && lastAsk.seat < 0) stage = `<div class="hint">${`<b>The game picked a secret rule</b> (${lvName(p.level)}).`}<br>A free clue to start:</div><div class="q-line">You can bring ${art(lastAsk.w)}<span class="w">${esc(lastAsk.w)}</span>.</div><div class="ans yes">Yes</div>`;
     else if (lastAsk) stage = `<div class="q-line">${solo ? "" : nm(lastAsk.seat) + ": "}Can I bring ${art(lastAsk.w)}<span class="w">${esc(lastAsk.w)}</span>?</div><div class="ans ${lastAsk.yes ? "yes" : "no"}">${lastAsk.yes ? "Yes" : "No"}</div>`;
     else stage = `<div class="hint">${friend ? `<b>${nm(p.maker)} has a secret rule.</b>` : `<b>The game picked a secret rule</b> (${lvName(p.level)}).`}<br>Ask what you can bring. Every answer goes on the list.</div>`;
     if (myTurn) {
@@ -321,9 +352,15 @@ function renderGame(keepInput) {
     const won = p.phase === "won";
     phase = won ? "Game over" : "Round over";
     const who = r.by >= 0 ? (solo ? `Found in ${plural(r.asks, "ask")}${r.tries > 1 ? ` and ${r.tries} tests` : ""}!` : `${nm(r.by)} got it${won ? "" : " (+1)"}!`) : solo ? "You gave up." : "Nobody got it.";
-    stage = `<div class="label">The rule was</div><div class="rule-box">${esc(r.text)}</div><div class="result${r.by >= 0 ? " win" : ""}">${who}</div>`
-      + (won ? `<div class="result win">${nm(p.winner)} wins ${p.scores[p.winner]}–${Math.max(...p.people.filter((i) => i !== p.winner).map((i) => p.scores[i]))}!</div>` : "")
-      + (!solo && !won ? `<div class="muted small">${plural(r.asks, "ask")} · first to ${plural(p.target, "point")}</div>` : "");
+    let dots = "", best = "";
+    if (p.kind === "auto" && r.by >= 0) {   // won by a 6-word test: all 6 dots land, then the rule
+      const anim = revealFresh(testKey(v) + ":w", 6, 6);
+      stageCls = anim ? " anim" : ""; stageVar = `--late:${revealMs(6)}ms`; dots = dotsHTML(6, 6, anim);
+    }
+    if (solo && r.by >= 0) { const b = bests()[p.level]; if (b) best = `<div class="muted small late">${b.key === recKey(v) ? `New best for ${lvName(p.level)}!` : `Your best for ${lvName(p.level)}: ${plural(b.asks, "ask")}`}</div>`; }
+    stage = dots + `<div class="label late">The rule was</div><div class="rule-box late">${esc(r.text)}</div><div class="result late${r.by >= 0 ? " win" : ""}">${who}</div>` + best
+      + (won ? `<div class="result win late">${nm(p.winner)} wins ${p.scores[p.winner]}–${Math.max(...p.people.filter((i) => i !== p.winner).map((i) => p.scores[i]))}!</div>` : "")
+      + (!solo && !won ? `<div class="muted small late">${plural(r.asks, "ask")} · first to ${plural(p.target, "point")}</div>` : "");
     const nextSub = friend ? `${nm(r.by >= 0 ? r.by : p.people[(p.people.indexOf(p.maker) + 1) % p.people.length])} sets the rule` : solo ? "a new rule" : "a new secret rule";
     const canGo = v.mode !== "online" || v.toAct.includes(v.me);
     say = won ? `<div class="cover"><button class="btn big warm" data-act="again">Play again<span class="sub">same players</span></button><button class="btn big" data-act="${v.mode === "online" ? "netleave" : "quit"}">Done</button></div>`
@@ -335,7 +372,7 @@ function renderGame(keepInput) {
   paint(`<div class="game">
     <div class="topbar"><span class="rnd">${solo ? "Rule" : "Round"}<b>${p.round}</b></span><span class="phase">${phase}</span>${v.code ? `<span class="code-tag">${esc(v.code)}</span>` : ""}${chip}<span data-pf-mark="${v.mode === "online" ? "online" : "g"}">${Profile && Profile.markHTML ? Profile.markHTML(v.mode === "online" ? "online" : "g") : ""}</span><button class="q" data-act="rules" aria-label="How to play">?</button></div>
     ${chips}
-    <div class="stage" aria-live="polite">${stage}</div>
+    <div class="stage${stageCls}" style="${stageVar}" aria-live="polite">${stage}</div>
     ${say}
     <div class="say-err" role="alert">${esc(err)}</div>
     ${tools}
@@ -370,6 +407,9 @@ function check() {
 function renderSettings() {
   const inGame = netOn() || L;
   $("#v-settings").innerHTML = `<div class="page settings">
+    <span class="label">Game</span>
+    <div class="fx-set"><div class="set-row fx-row"><span class="fx-lab"><label for="opt-example">Free first Yes</label><button type="button" class="q" data-act="exwhy" aria-label="Why a free Yes?" aria-expanded="false">?</button></span><label class="switch"><input type="checkbox" id="opt-example" data-opt="example" ${settings.example !== false ? "checked" : ""}><span></span></label></div>
+    <div class="fx-why" id="exwhy" hidden>The game shows one word that fits, so the first asks aren't blind. New games only.</div></div>
     <span class="label">Sound and motion</span><div id="fxset"></div>
     <span class="label">More</span>
     <div class="row wrap"><button class="btn small" data-act="rules">How to play</button><button class="btn small pf-open" data-act="stats">${Profile ? Profile.avatarSVG(Profile.avatar, 22) : ""}My stats</button><a class="btn small" href="../">All games</a></div>
@@ -393,7 +433,7 @@ function toast(msg) { let t = $(".toast"); if (!t) { t = document.createElement(
 function openRules() {
   openSheet(`<div class="row"><h3 class="grow">How to play</h3><button class="btn small" data-act="close">Close</button></div>
     <p>There is a secret rule about which things you can bring. It's about the <b>word</b>, not the thing: "ends in the letter R" means a guitar can come but a horse can't.</p>
-    <p>Take turns asking <b>"Can I bring a ___?"</b>. The answer goes on the Yes / No list everyone sees. A word can only be asked once.</p>
+    <p>Take turns asking <b>"Can I bring a ___?"</b>. The answer goes on the Yes / No list everyone sees. A word can only be asked once. The game starts each round with one free Yes (you can turn it off in Settings).</p>
     <h4>Guess the rule</h4><p>On your turn, instead of asking, tap <b>Guess the rule</b>. You get 6 new words: mark each one Yes or No. All 6 right wins the round and shows the rule. Otherwise you hear how many were right and the turn passes.</p>
     <h4>Winning</h4><p>Each round won is a point. First to the points target wins (3 unless you change it).</p>
     <h4>Rules the game can pick</h4><ul><li><b>Easy:</b> starts or ends with a letter, has a letter, word length.</li><li><b>Medium:</b> no letter E, double letters, rare letters, exact lengths, vowels.</li><li><b>Hard:</b> same first and last letter, letters in ABC order, starts like the asker's name, and more.</li></ul>
@@ -433,6 +473,7 @@ document.addEventListener("click", (e) => {
   const a = b.dataset.act;
   if (a === "rules") openRules();
   else if (a === "close") closeSheet();
+  else if (a === "exwhy") { const w = $("#exwhy"); if (w) { w.hidden = !w.hidden; b.setAttribute("aria-expanded", String(!w.hidden)); } }
   else if (a === "stats") Profile && Profile.openPanel();
   else if (a === "online") { home = "online"; NET.msg = ""; renderPlay(); }
   else if (a === "solo") { home = "solo"; renderPlay(); }
@@ -456,6 +497,9 @@ document.addEventListener("click", (e) => {
   else if (a === "next") { err = ""; const v = view(); act({ t: "next", r: v.p.round }); }
   else if (a === "again") { err = ""; const v = view(); act({ t: "again", g: v.p.gameNo }); }
   else if (a === "quit") quitLocal();
+});
+document.addEventListener("change", (e) => {
+  if (e.target.dataset && e.target.dataset.opt === "example") { settings.example = !!e.target.checked; saveSettings(); }
 });
 document.addEventListener("input", (e) => {
   const n = e.target.closest("[data-name]"); if (n) { settings.names[+n.dataset.name] = n.value.slice(0, 12); saveSettings(); return; }

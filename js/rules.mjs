@@ -122,6 +122,13 @@ export function pickTest(rule, name, askedKeys, rng, n = 6) {
   return shuffle(yes.slice(0, ny).concat(no.slice(0, n - ny)), rng);
 }
 
+// One word from the list that fits the rule (the round's free first Yes). "" for the asker's-name rule.
+export function pickYes(rule, rng) {
+  const r = typeof rule === "string" ? ruleById(rule) : rule;
+  if (!r || r.name) return "";
+  return shuffle(WORDS.filter((w) => answer(r, w, "")), rng)[0] || "";
+}
+
 // Three words to ask about ("Need ideas?"), none asked yet.
 export function ideas(askedKeys, rng, n = 3) {
   const skip = new Set(askedKeys || []);

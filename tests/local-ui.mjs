@@ -28,7 +28,9 @@ async function run(tag, engine, ctxOpt) {
     ok(await onScreen("[data-act=local]"), `${tag}: Start is on screen`);
     for (const [i, n] of ["Ana", "Ben", "Cy"].entries()) await page.fill(`[data-name="${i}"]`, n);
     await page.click("[data-act=local]");
-    await page.evaluate(() => { const L = window.CanIBring.L; L.s.rule = "end-r"; });   // Tim's example rule
+    ok(/free clue/.test(await text(".stage")) && /free/.test(await text(".col.y .by")), `${tag}: the round opens with a free Yes`);
+    await shot("0b-free");
+    await page.evaluate(() => { const L = window.CanIBring.L; L.s.rule = "end-r"; L.s.asks = []; });   // Tim's example rule
     ok(/Ana's turn/.test(await text(".phase")), `${tag}: Ana starts`);
     ok(await onScreen("#word") && await onScreen("[data-act=guess]"), `${tag}: ask box and Guess on screen`);
     await ask("a horse");
@@ -53,12 +55,14 @@ async function run(tag, engine, ctxOpt) {
     await mark(2); await shot("2-test"); ok(await onScreen("[data-act=check]"), `${tag}: Check on screen`);
     await page.click("[data-act=check]");
     ok(/4 of 6/.test(await text(".stage")), `${tag}: wrong test says 4 of 6 right`);
+    ok((await page.locator(".stage .dots i.hit").count()) === 4 && (await page.locator(".stage .dots i").count()) === 6, `${tag}: 4 green dots of 6`);
+    await page.waitForTimeout(150); await shot("2b-dots-mid"); await page.waitForTimeout(1200); await shot("2c-dots");
     ok(/Ben's turn/.test(await text(".phase")), `${tag}: and the turn passes`);
     // Ben guesses right
     await page.click("[data-act=guess]"); await mark(0); await page.click("[data-act=check]");
     ok(/Ends in the letter R/.test(await text(".rule-box")), `${tag}: right test shows the rule`);
     ok(/Ben got it/.test(await text(".stage")), `${tag}: Ben gets the point`);
-    await shot("3-over"); ok(await fits(), `${tag}: round over fits`);
+    await page.waitForTimeout(1800); await shot("3-over"); ok(await fits(), `${tag}: round over fits`);
     await page.reload(); await page.waitForFunction(() => window.CanIBring);
     ok(/Ends in the letter R/.test(await text(".rule-box")), `${tag}: a reload keeps the game`);
     // Ben wins 2 more rounds
@@ -68,7 +72,7 @@ async function run(tag, engine, ctxOpt) {
       await page.click("[data-act=guess]"); await mark(0); await page.click("[data-act=check]");
     }
     ok(/Ben wins 3–0/.test(await text(".stage")), `${tag}: first to 3 wins`);
-    await page.waitForTimeout(800); await shot("4-won"); ok(await fits(), `${tag}: game over fits`);
+    await page.waitForTimeout(1800); await shot("4-won"); ok(await fits(), `${tag}: game over fits`);
     const rec = await page.evaluate(() => Profile.log().at(-1));
     ok(rec && rec.m === "friends" && rec.n === 3, `${tag}: game log has the one-phone game ${JSON.stringify(rec)}`);
     await page.click("[data-act=again]");
@@ -100,11 +104,22 @@ async function run(tag, engine, ctxOpt) {
     await ask("pizza"); await ask("cat");
     ok(/pizza/.test(await text(".col.y")) && /cat/.test(await text(".col.n")), `${tag}: solo answers`);
     await page.click("[data-act=guess]"); await mark(0); await page.click("[data-act=check]");
-    ok(/Found in 2 asks/.test(await text(".stage")), `${tag}: solo found in 2 asks`);
-    await page.waitForTimeout(600); await shot("7-solo-over");
+    ok(/Found in 2 asks/.test(await text(".stage")), `${tag}: solo found in 2 asks (the free Yes isn't counted)`);
+    ok(/New best for Easy/.test(await text(".stage")), `${tag}: solo shows a new best`);
+    await page.waitForTimeout(1800); await shot("7-solo-over");
     const r2 = await page.evaluate(() => Profile.log().at(-1));
     ok(r2 && r2.m === "solo" && r2.r === "w" && r2.sc === 2, `${tag}: solo win logged with 2 asks ${JSON.stringify(r2)}`);
     await page.click("[data-act=quit]");
+
+    // Settings: free first Yes off -> a new game opens with an empty list
+    await page.click("#tabs [data-tab=settings]"); await shot("7b-settings");
+    await page.click("label.switch:has(#opt-example)");
+    ok((await page.evaluate(() => window.CanIBring.settings.example)) === false, `${tag}: free Yes switch turns off`);
+    await page.click("#tabs [data-tab=play]"); await page.click("[data-act=home]").catch(() => {});
+    await page.click("[data-act=local]");
+    ok((await page.evaluate(() => window.CanIBring.L.s.asks.length)) === 0, `${tag}: switch off = no free Yes`);
+    await page.click("#tabs [data-tab=settings]"); await page.click("[data-act=quit]");
+    await page.click("#tabs [data-tab=settings]"); await page.click("label.switch:has(#opt-example)"); await page.click("#tabs [data-tab=play]");
 
     // 8 players with long names
     await page.click("[data-act=home]").catch(() => {});

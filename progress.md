@@ -1,7 +1,7 @@
 # Can I Bring?: progress
 
 ## START HERE
-Built 2026-12-16 by one builder from `Code Projects/manager-data/briefs/can-i-bring-brief-2026-12-16.md` (+ the 12-15 wave brief). **Live, build 3** (Settings shows "Build 3"); code commit `53776ff`.
+Built 2026-12-16 by one builder from `Code Projects/manager-data/briefs/can-i-bring-brief-2026-12-16.md` (+ the 12-15 wave brief). Polished the same night from `manager-data/briefs/minigames-polish-brief-2026-12-16.md` (review: `docs/review-2026-12-16.md`). **Live, build 4** (Settings shows "Build 4").
 
 - Live: https://timothyhadfield.github.io/can-i-bring/ (repo TimothyHadfield/can-i-bring, Pages from main / root)
 - Tim's words: `direction.md`. File map and rules for working here: `CLAUDE.md`.
@@ -12,6 +12,7 @@ Built 2026-12-16 by one builder from `Code Projects/manager-data/briefs/can-i-br
 - **Words** (`js/words.mjs`): 446 things to bring, one word each, letters only. Every rule has at least 7 Yes and 7 No words in it (tested). Used for "Need ideas?" (3 fresh words) and the guess test.
 - **Guess test**: 6 words not asked yet, 2-4 of them Yes (always both answers). All right = point + the rule shown; otherwise "k of 6 right" and the turn passes. Word cleaning: capitals, spaces, punctuation, accents and a leading "a / an / the / some / my" don't count. Same word twice is refused with "Already asked: horse was a No."
 - **Modes**: one phone (2-8 names, points target 1-10, default 3, Easy / Medium / Hard / Mixed); **a friend sets the rule** (one phone, 3+ players: cover screen, the maker types the rule, taps Yes / No per ask and Right / Wrong per spoken guess; the winner sets the next rule); **solo practice** (counts asks, Challenge switch: giving up or quitting = a loss); **online** with the shared `_online` kit (2-digit codes, **Find players** button wired, host picks level and target in the lobby, gameId `can-i-bring`, empty seats sit out, an away player's seat asks random words after the kit's 60 s timeout).
+- **Build 4 polish**: (1) **free first Yes**: each game-set round opens with one word that fits (`pickYes` in rules.mjs, ask with `seat: -1`, shown "free", not counted in asks; option `example` in game.setup, off unless passed; the app passes Settings > Game > "Free first Yes", default on; none for the asker's-name rule or a friend's rule). (2) **test reveal**: dots land one by one (right ones first, never which word), then the verdict; a winning test shows 6 dots then the rule, and the win sound waits for the dots. (3) **solo best per level** (`canibring:best`): "New best for Easy!" / "Your best for Easy: N asks".
 - Game log + challenge (`_profile` kit, game `can-i-bring`): solo = one record per rule (score = asks, low is good); one phone = one record per game (no winner of mine); online = win/loss for me. 3 achievements. PWA kit (offline, update pill), sound kit. House look from Same Word / Yacht.
 
 ## Checks run (2026-12-16)
@@ -36,6 +37,8 @@ Built 2026-12-16 by one builder from `Code Projects/manager-data/briefs/can-i-br
 4. "Give up" button for everyone on their turn (shows the rule, no point, next round).
 5. Achievements: "Packed", "Mind reader" (solo in 6 asks or fewer), "Rule breaker" (Hard solo).
 6. Icon: amber picnic basket with a blue "?" on navy.
+7. (build 4) Free first Yes on by default (Settings switch); it makes the "Mind reader" achievement (6 asks or fewer) a bit easier.
+8. (build 4) Test reveal timing: about 1 s of dots before the verdict (faster with Settings > Effects speed > Fast, none with Animations off).
 
 ## Standing instructions
 - No commercial version's name, wording or look.
@@ -45,6 +48,8 @@ Built 2026-12-16 by one builder from `Code Projects/manager-data/briefs/can-i-br
 
 ## Traps
 - The parent folder is not a repo: run git only inside `Can_I_Bring` (or its worktree).
+- The reveal animation runs once per result (`REVEAL` map, keyed by round + tries); a full redraw inside its ~1.5 s window replays it.
+- `tools/mutation-check.mjs` now strips CRLF before matching (Windows checkouts); before that one break showed "MISSING".
 - `#v-play` is redrawn through `paint()`, which skips identical HTML: online snapshots arrive often and a full redraw swapped the Ask button mid-tap (the friend's ask was lost in the first online run).
 - The Find players rows are buttons with `data-room="<code>"` inside `#online-find` (tests click that).
 - `tests/two-browsers.mjs` uses the real shared Firestore (a throwaway room). Don't loop it.

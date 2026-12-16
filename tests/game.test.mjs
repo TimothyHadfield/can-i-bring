@@ -129,11 +129,39 @@ test("computer and empty seats sit out; an away player's seat is played fairly",
   assert.equal(a.t, "ask"); s = go(s, 2, a);
 });
 
+test("free first Yes (option): each game-set round opens with one word that fits, from the game", () => {
+  let seed = 7; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let g = 0; g < 200; g++) {
+    let s = game.setup(3, { level: g % 4, example: true }, r, seats(["Ana", "Ben", "Cy"]));
+    const rule = ruleById(s.rule);
+    if (rule.name) { assert.equal(s.asks.length, 0, "no example for the asker's-name rule"); continue; }
+    assert.equal(s.asks.length, 1, "one example word");
+    const ex = s.asks[0];
+    assert.equal(ex.seat, -1, "made by the game, not a player"); assert.equal(ex.yes, true);
+    assert.equal(answer(s.rule, ex.w, ""), true, "the example fits the rule " + s.rule);
+    assert.equal(s.cur, 0, "the first player still asks first");
+    assert.throws(() => go(s, 0, { t: "ask", w: ex.w }), /Already asked/);
+  }
+  // solo: the example is not counted as an ask
+  let s = withRule(game.setup(1, { level: 1, example: true }, rng, seats(["Tim"])), "has-o");
+  s.asks = [{ seat: -1, w: "boat", key: "boat", yes: true }];
+  s = go(s, 0, { t: "ask", w: "cat" });
+  s = go(s, 0, { t: "guess" }); s = go(s, 0, { t: "mark", marks: marks(s) });
+  assert.equal(s.reveal.asks, 1, "1 real ask, the free example doesn't count");
+  // the next round gets a fresh example; off by default; never with a friend's rule
+  s = go(s, 0, { t: "next" });
+  assert.ok(s.asks.length <= 1 && s.asks.every((a) => a.seat === -1));
+  assert.equal(game.setup(2, { level: 1 }, rng, seats(["A", "B"])).asks.length, 0, "off unless asked for");
+  let f = game.setup(3, { kind: "friend", example: true }, rng, seats(["Ana", "Ben", "Cy"]));
+  f = go(f, 0, { t: "rule", text: "Green things" });
+  assert.equal(f.asks.length, 0, "a friend's rule has no example");
+});
+
 test("300 random games: no stuck state, JSON-safe, rules always answered by the rule", () => {
   let seed = 1; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (let g = 0; g < 300; g++) {
     const n = 1 + (g % 6);
-    let s = game.setup(n, { level: g % 4, target: 1 + (g % 3) }, r, seats(Array.from({ length: n }, (_, i) => "P" + "abcdefgh"[i])));
+    let s = game.setup(n, { level: g % 4, target: 1 + (g % 3), example: g % 2 === 0 }, r, seats(Array.from({ length: n }, (_, i) => "P" + "abcdefgh"[i])));
     for (let step = 0; step < 3000; step++) {
       const who = game.toAct(s); assert.ok(who.length, "stuck"); const seat = who[0];
       let a;
