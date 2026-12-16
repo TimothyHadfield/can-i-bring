@@ -141,7 +141,7 @@ nav.tabs .brand { display: none; }
 .tools { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .tools .btn.small { flex: 1; }
 .tools .btn.small.ghost { flex: none; color: var(--muted); }
-.ideas { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.ideas { flex-basis: 100%; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .ideas .btn.small { min-height: 30px; border-radius: 999px; }
 .cover { display: flex; gap: 8px; }
 .cover .btn.big { flex: 1; }

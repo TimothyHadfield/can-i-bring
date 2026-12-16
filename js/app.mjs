@@ -59,7 +59,11 @@ function startLocal(solo) {
   L = { s: game.setup(seats.length, { kind: friend ? "friend" : "auto", level: settings.level, target: settings.target, maker: 0 }, Math.random, seats), gid: Date.now().toString(36), solo: !!solo };
   uncovered = false; err = ""; idea = null; saveLocal(); renderPlay();
 }
-function quitLocal() {
+async function quitLocal() {
+  if (Profile && L && L.s.phase === "play" && Profile.confirmQuit) {
+    let go = true; try { go = await Profile.confirmQuit("g", { title: "Quit this game?" }); } catch (e) { /* ignore */ }
+    if (!go) return;
+  }
   if (Profile && L) { try { Profile.abandon("g"); } catch (e) { /* ignore */ } }
   L = null; uncovered = false; store.del("canibring:game"); closeSheet(); setTab("play");
 }
@@ -305,8 +309,8 @@ function renderGame(keepInput) {
     else stage = `<div class="hint">${friend ? `<b>${nm(p.maker)} has a secret rule.</b>` : `<b>The game picked a secret rule</b> (${lvName(p.level)}).`}<br>Ask what you can bring. Every answer goes on the list.</div>`;
     if (myTurn) {
       say = `<div class="say"><span class="pre">Can I bring</span><input class="txt grow" id="word" type="text" maxlength="${MAX_LEN}" placeholder="a…" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="send" aria-label="What can I bring?"><button class="btn big warm" data-act="ask">Ask</button></div>`;
-      tools = `<div class="tools"><button class="btn small" data-act="ideas">Need ideas?</button><button class="btn small primary" data-act="guess">Guess the rule</button><button class="btn small ghost" data-act="giveup">Give up</button></div>`
-        + (idea ? `<div class="ideas"><span class="muted small">Try:</span>${idea.map((w) => `<button class="btn small" data-idea="${esc(w)}">${esc(w)}</button>`).join("")}</div>` : "");
+      tools = `<div class="tools"><button class="btn small" data-act="ideas">Need ideas?</button><button class="btn small primary" data-act="guess">Guess the rule</button><button class="btn small ghost" data-act="giveup">Give up</button>`
+        + (idea ? `<div class="ideas"><span class="muted small">Try:</span>${idea.map((w) => `<button class="btn small" data-idea="${esc(w)}">${esc(w)}</button>`).join("")}</div>` : "") + `</div>`;
     } else say = `<div class="say"><div class="wait">Waiting for ${nm(p.cur)}</div></div>`;
   } else {   // over / won
     const r = p.reveal || { text: "", by: -1, asks: 0, tries: 0 };
@@ -325,7 +329,7 @@ function renderGame(keepInput) {
   const chip = solo ? `<span class="need">${lvName(p.level)}</span>` : `<span class="need" title="Points to win">First to ${p.target}</span>`;
   const old = $("#word"), keep = old ? { v: old.value, f: document.activeElement === old } : null;
   $("#v-play").innerHTML = `<div class="game">
-    <div class="topbar"><span class="rnd">${solo ? "Rule" : "Round"}<b>${p.round}</b></span><span class="phase">${phase}</span>${v.code ? `<span class="code-tag">${esc(v.code)}</span>` : ""}${chip}<span data-pf-mark></span><button class="q" data-act="rules" aria-label="How to play">?</button></div>
+    <div class="topbar"><span class="rnd">${solo ? "Rule" : "Round"}<b>${p.round}</b></span><span class="phase">${phase}</span>${v.code ? `<span class="code-tag">${esc(v.code)}</span>` : ""}${chip}<span data-pf-mark="${v.mode === "online" ? "online" : "g"}">${Profile && Profile.markHTML ? Profile.markHTML(v.mode === "online" ? "online" : "g") : ""}</span><button class="q" data-act="rules" aria-label="How to play">?</button></div>
     ${chips}
     <div class="stage" aria-live="polite">${stage}</div>
     ${say}

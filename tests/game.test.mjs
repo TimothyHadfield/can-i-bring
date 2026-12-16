@@ -109,10 +109,14 @@ test("a friend sets the rule: types it, answers each ask, judges guesses; the wi
   assert.deepEqual(game.toAct(s), [2]);
   s = go(s, 2, { t: "guess" }); s = go(s, 0, { t: "verdict", right: false });
   assert.equal(s.last.said, true); assert.deepEqual(game.toAct(s), [1]);
-  s = go(s, 1, { t: "guess" }); s = go(s, 0, { t: "verdict", right: true });
-  assert.equal(s.phase, "over"); assert.equal(s.scores[1], 1); assert.equal(s.reveal.text, "Things that are green");
-  s = go(s, 2, { t: "next" });
-  assert.equal(s.maker, 1); assert.equal(s.phase, "rule"); assert.deepEqual(game.toAct(s), [1]);
+  s = go(s, 1, { t: "ask", w: "fire truck" }); s = go(s, 0, { t: "judge", yes: false });
+  assert.equal(s.asks.at(-1).yes, false); assert.deepEqual(game.toAct(s), [2]);
+  s = go(s, 2, { t: "guess" }); s = go(s, 0, { t: "verdict", right: true });
+  assert.equal(s.phase, "over"); assert.equal(s.scores[2], 1); assert.equal(s.reveal.text, "Things that are green");
+  s = go(s, 1, { t: "next" });
+  assert.equal(s.maker, 2, "Cy guessed it, so Cy sets the next rule"); assert.equal(s.phase, "rule"); assert.deepEqual(game.toAct(s), [2]);
+  s = go(s, 2, { t: "rule", text: "Round things" });
+  assert.deepEqual(game.toAct(s), [0], "Ana asks now");
 });
 
 test("computer and empty seats sit out; an away player's seat is played fairly", () => {
