@@ -119,6 +119,26 @@ test("a friend sets the rule: types it, answers each ask, judges guesses; the wi
   assert.deepEqual(game.toAct(s), [0], "Ana asks now");
 });
 
+test("a friend's rule online: a typed guess shows to the maker; an away maker never stalls the table", () => {
+  let s = game.setup(3, { kind: "friend", maker: 0 }, rng, seats(["Ana", "Ben", "Cy"]));
+  s = go(s, 0, { t: "rule", text: "Things that are green" });
+  s = go(s, 1, { t: "guess", g: "  green   things " });
+  assert.deepEqual(s.pending, { kind: "guess", seat: 1, g: "green things" }, "the maker reads the typed guess");
+  assert.equal(game.publicView(s).pending.g, "green things");
+  s = go(s, 0, { t: "verdict", right: false });
+  assert.equal(s.last.g, "green things", "everyone sees what the wrong guess was");
+  s = go(s, 2, { t: "guess" });
+  assert.deepEqual(s.pending, { kind: "guess", seat: 2 }, "a spoken guess (same room) still works");
+  // an away maker: the table's computer can't make up or judge a rule, so it passes the job on / ends the round
+  let r = game.setup(3, { kind: "friend", maker: 0 }, rng, seats(["Ana", "Ben", "Cy"]));
+  r = go(r, 0, game.bot({ pub: game.publicView(r) }, 0, rng));
+  assert.equal(r.phase, "rule"); assert.equal(r.maker, 1, "the next player makes the rule instead"); assert.deepEqual(game.toAct(r), [1]);
+  r = go(r, 1, { t: "rule", text: "Round things" });
+  r = go(r, 2, { t: "ask", w: "ball" });
+  r = go(r, 1, game.bot({ pub: game.publicView(r) }, 1, rng));
+  assert.equal(r.phase, "over"); assert.equal(r.reveal.by, -1, "an away maker can't answer: the round ends, no point");
+});
+
 test("computer and empty seats sit out; an away player's seat is played fairly", () => {
   const st = [{ kind: "human", name: "Ana" }, { kind: "computer", name: "C" }, { kind: "human", name: "Ben" }, { kind: "empty", name: "" }];
   let s = game.setup(4, {}, rng, st);

@@ -31,7 +31,7 @@ const saveSettings = () => store.set("canibring:settings", settings);
 
 // ------------------------------------------------------------------ state
 // L = the game on this phone { s, gid, solo }; NET = the online room (kit) and its last snapshot.
-let L = null, tab = "play", home = "home", uncovered = false, err = "", marks = null, marksFor = "", idea = null, seenAsks = -1, seenKey = "";
+let L = null, tab = "play", home = "home", uncovered = false, guessing = false, err = "", marks = null, marksFor = "", idea = null, seenAsks = -1, seenKey = "";
 const NET = { room: null, loading: null, snap: null, busy: false, msg: "", finder: false };
 const saveLocal = () => { if (L) store.set("canibring:game", L); };
 const netOn = () => !!(NET.snap && ["lobby", "joining", "playing", "finished"].includes(NET.snap.status));
@@ -218,8 +218,8 @@ function renderHome() {
   const names = `<div class="names">${Array.from({ length: n }, (_, i) => `<input class="txt" data-name="${i}" maxlength="12" placeholder="Player ${i + 1}" value="${esc(settings.names[i] || "")}" aria-label="Name of player ${i + 1}">`).join("")}</div>`;
   paint(`<div class="setup">
     <div class="hero"><img src="icon.svg" alt=""><h1>Can I Bring?</h1></div>
-    <div class="two"><button class="btn big warm" data-act="online">Online<span class="sub">own phones</span></button><button class="btn big" data-act="solo">Solo<span class="sub">practice</span></button></div>
-    <div class="lbl-row"><span class="label">One phone</span><button class="q" data-act="rules" aria-label="How to play">?</button></div>
+    <button class="btn big warm" data-act="online">Online: your own phones<span class="sub">apart or in the same room</span></button>
+    <div class="lbl-row"><span class="label">Together: one phone</span><button class="q" data-act="rules" aria-label="How to play">?</button></div>
     ${seg("who", settings.who, [["game", "Game sets the rule"], ["friend", "A friend sets it"]])}
     ${friend ? "" : seg("level", settings.level, LV)}
     <div class="set-grid">
@@ -229,7 +229,7 @@ function renderHome() {
     ${names}
     ${friend ? `<div class="muted small" style="text-align:center">${esc(settings.names[0] || "Player 1")} sets the first rule. Whoever guesses it sets the next.</div>` : ""}
     <button class="btn big primary" data-act="local" ${friend && n < 3 ? "disabled" : ""}>Start<span class="sub">${friend && n < 3 ? "a friend's rule needs 3 players" : "pass the phone around"}</span></button>
-    <div class="links"><button class="btn small ghost" data-act="rules">How to play</button><button class="btn small ghost pf-open" data-act="stats">${Profile ? Profile.avatarSVG(Profile.avatar, 22) : ""}My stats</button></div>
+    <div class="links"><button class="btn small ghost" data-act="solo">Solo practice</button><button class="btn small ghost" data-act="rules">How to play</button><button class="btn small ghost pf-open" data-act="stats">${Profile ? Profile.avatarSVG(Profile.avatar, 22) : ""}My stats</button></div>
   </div>`);
 }
 function renderSoloHome() {
@@ -254,18 +254,18 @@ function renderOnlineHome() {
       <button class="btn" data-act="netleave">Cancel</button>`;
   } else if (s && s.status === "lobby") {
     const ppl = s.seats.map((q, i) => ({ q, i })).filter((x) => x.q.kind === "human"), n = ppl.length, o = s.options || {};
-    const lv = [0, 1, 2, 3].includes(o.level) ? o.level : 1, tg = clamp(o.target, 1, 10, 3);
+    const lv = [0, 1, 2, 3].includes(o.level) ? o.level : 1, tg = clamp(o.target, 1, 10, 3), fr = o.kind === "friend", need = fr ? 3 : 2;
     body = `<div class="label" style="text-align:center">Room code</div><div class="net-code" id="netCodeShow">${esc(s.code)}</div>
       <p class="muted small" style="text-align:center;margin:0">Friends open this page, tap Online and type the code.</p>
       <div class="lbl-row"><span class="label">In the room · ${n}</span></div>
       <div class="net-people">${ppl.map((x) => `<span class="pchip${x.i === s.mySeat ? " me" : ""}"><span>${esc(x.q.name)}${x.q.isHost ? " · host" : ""}</span></span>`).join("")}</div>
-      ${s.isHost ? `<span class="label">Rules</span>${seg("netlevel", lv, LV)}
+      ${s.isHost ? `<span class="label">Rules</span>${seg("netwho", fr ? "friend" : "game", [["game", "Game sets the rule"], ["friend", "A friend sets it"]])}${fr ? `<p class="muted small" style="text-align:center;margin:0">You set the first rule. Whoever guesses it sets the next.</p>` : seg("netlevel", lv, LV)}
         <div class="stepper"><span>Points to win</span><div class="row"><button class="btn small" data-act="nettarget" data-d="-1" aria-label="Fewer points" ${tg <= 1 ? "disabled" : ""}>−</button><b class="num">${tg}</b><button class="btn small" data-act="nettarget" data-d="1" aria-label="More points" ${tg >= 10 ? "disabled" : ""}>+</button></div></div>`
-        : `<p class="muted small" style="text-align:center;margin:0">${lvName(lv)} rules · first to ${plural(tg, "point")}</p>`}
-      ${s.isHost ? `<button class="btn big warm" data-act="netstart" ${n >= 2 ? "" : "disabled"}>Start<span class="sub">${n >= 2 ? plural(n, "player") : "waiting for 1 more"}</span></button>` : `<p class="muted" style="text-align:center">Waiting for the host to start.</p>`}
+        : `<p class="muted small" style="text-align:center;margin:0">${fr ? "A friend sets the rule" : lvName(lv) + " rules"} · first to ${plural(tg, "point")}</p>`}
+      ${s.isHost ? `<button class="btn big warm" data-act="netstart" ${n >= need ? "" : "disabled"}>Start<span class="sub">${n >= need ? plural(n, "player") : `waiting for ${need - n} more`}</span></button>` : `<p class="muted" style="text-align:center">Waiting for the host to start.</p>`}
       <button class="btn small ghost" data-act="netleave">Leave</button>`;
   } else {
-    body = `<p class="muted small" style="text-align:center;margin:0">Everyone plays on their own phone, 2 to 8 players. The game sets the rule.</p>
+    body = `<p class="muted small" style="text-align:center;margin:0">Everyone plays on their own phone, 2 to 8 players. The game sets the rule, or a friend does (3+ players).</p>
       <input type="text" class="txt" id="netName" maxlength="12" placeholder="Your name" autocomplete="nickname" value="${esc(nm)}">
       <div class="row wrap"><button class="btn big warm grow" id="netCreate" data-act="netcreate" ${NET.busy ? "disabled" : ""}>Make a room</button></div>
       <div class="row"><input type="text" class="txt grow" id="netCode" maxlength="8" placeholder="Room code" autocapitalize="characters" autocomplete="off" spellcheck="false" style="text-transform:uppercase;letter-spacing:.12em">
@@ -300,13 +300,17 @@ function renderGame(keepInput) {
   const p = v.p, names = p.names, solo = v.mode === "solo", friend = p.kind === "friend";
   logSync(v);
   const nm = (i) => esc(names[i]);
-  const myTurn = mine(v, p.cur) && p.phase === "play" && !p.pending;
+  const myTurn = mine(v, p.cur) && p.phase === "play" && !p.pending && !p.test;
+  if (!myTurn) guessing = false;
   let stage = "", say = "", tools = "", phase = "", stageCls = "", stageVar = "";
   const lastAsk = p.asks.at(-1);
   if (p.phase === "rule") {
     const mk = p.maker, canMk = v.mode !== "online" || v.me === mk;
     phase = nm(mk) + " sets the rule";
-    if (uncovered && canMk) {
+    if (v.mode === "online" && !canMk) {   // online: no cover, the others just wait
+      stage = `<div class="hint"><b>${nm(mk)} makes up a secret rule.</b><br>You'll ask what you can bring; ${nm(mk)} answers Yes or No.</div>`;
+      say = `<div class="say"><div class="wait">Waiting for ${nm(mk)}</div></div>`;
+    } else if ((uncovered || v.mode === "online") && canMk) {
       stage = `<div class="hint"><b>${nm(mk)}, make up a secret rule.</b><br>Say what can come. Example: things that are green, or words with two O's.</div>`;
       say = `<div class="say"><input class="txt grow" id="rule" type="text" maxlength="${RULE_LEN}" placeholder="Your secret rule" autocomplete="off" enterkeyhint="done" aria-label="Your secret rule"><button class="btn big warm" data-act="setrule">Lock in</button></div>`;
     } else {
@@ -321,7 +325,7 @@ function renderGame(keepInput) {
         ${canMk ? `<div class="judge"><button class="btn big yes" data-act="judge" data-v="1">Yes</button><button class="btn big no" data-act="judge" data-v="0">No</button></div>` : ""}`;
     } else {
       phase = nm(q.seat) + " guesses";
-      stage = `<div class="q-line">${nm(q.seat)}, say your guess out loud.</div><div class="muted small">${nm(mk)}: was ${nm(q.seat)} right?</div>
+      stage = `<div class="q-line">${q.g ? `${nm(q.seat)}: the rule is <span class="w">${esc(q.g)}</span>` : `${nm(q.seat)}, say your guess out loud.`}</div><div class="muted small">${nm(mk)}: was ${nm(q.seat)} right?</div>
         ${canMk ? `<div class="judge"><button class="btn big yes" data-act="verdict" data-v="1">Right</button><button class="btn big no" data-act="verdict" data-v="0">Wrong</button></div>` : ""}`;
     }
     say = `<div class="say"><div class="wait">Waiting for ${nm(mk)}</div></div>`;
@@ -334,7 +338,7 @@ function renderGame(keepInput) {
   } else if (p.phase === "play") {
     const real = p.asks.filter((x) => x.seat >= 0).length;
     phase = solo ? (real ? plural(real, "ask") : "Find the rule") : (myTurn && v.mode === "online" ? "Your turn" : nm(p.cur) + "'s turn");
-    if (p.last && p.last.said) stage = `<div class="q-line">${nm(p.last.seat)}'s guess was wrong.</div><div class="hint">Keep asking.</div>`;
+    if (p.last && p.last.said) stage = `<div class="q-line">${nm(p.last.seat)}'s guess was wrong${p.last.g ? `: <span class="w">${esc(p.last.g)}</span>` : ""}.</div><div class="hint">Keep asking.</div>`;
     else if (p.last) {
       const anim = revealFresh(testKey(v), p.last.right, p.last.of);
       stageCls = anim ? " anim" : ""; stageVar = `--late:${revealMs(p.last.of)}ms`;
@@ -342,7 +346,10 @@ function renderGame(keepInput) {
     } else if (lastAsk && lastAsk.seat < 0) stage = `<div class="hint">${`<b>The game picked a secret rule</b> (${lvName(p.level)}).`}<br>A free clue to start:</div><div class="q-line">You can bring ${art(lastAsk.w)}<span class="w">${esc(lastAsk.w)}</span>.</div><div class="ans yes">Yes</div>`;
     else if (lastAsk) stage = `<div class="q-line">${solo ? "" : nm(lastAsk.seat) + ": "}Can I bring ${art(lastAsk.w)}<span class="w">${esc(lastAsk.w)}</span>?</div><div class="ans ${lastAsk.yes ? "yes" : "no"}">${lastAsk.yes ? "Yes" : "No"}</div>`;
     else stage = `<div class="hint">${friend ? `<b>${nm(p.maker)} has a secret rule.</b>` : `<b>The game picked a secret rule</b> (${lvName(p.level)}).`}<br>Ask what you can bring. Every answer goes on the list.</div>`;
-    if (myTurn) {
+    if (myTurn && guessing && friend && v.mode === "online") {   // online, a friend's rule: type the guess for the maker to read
+      say = `<div class="say"><input class="txt grow" id="guess" type="text" maxlength="${RULE_LEN}" placeholder="The rule is…" autocomplete="off" enterkeyhint="send" aria-label="Your guess at the rule"><button class="btn big warm" data-act="sendguess">Guess</button></div>`;
+      tools = `<div class="tools"><span class="muted small">${nm(p.maker)} reads it and taps Right or Wrong.</span><button class="btn small ghost" data-act="noguess">Back</button></div>`;
+    } else if (myTurn) {
       say = `<div class="say"><span class="pre">Can I bring</span><input class="txt grow" id="word" type="text" maxlength="${MAX_LEN}" placeholder="a…" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="send" aria-label="What can I bring?"><button class="btn big warm" data-act="ask">Ask</button></div>`;
       tools = `<div class="tools"><button class="btn small" data-act="ideas">Need ideas?</button><button class="btn small primary" data-act="guess">Guess the rule</button><button class="btn small ghost" data-act="giveup">Give up</button>`
         + (idea ? `<div class="ideas"><span class="muted small">Try:</span>${idea.map((w) => `<button class="btn small" data-idea="${esc(w)}">${esc(w)}</button>`).join("")}</div>` : "") + `</div>`;
@@ -366,9 +373,11 @@ function renderGame(keepInput) {
     say = won ? `<div class="cover"><button class="btn big warm" data-act="again">Play again<span class="sub">same players</span></button><button class="btn big" data-act="${v.mode === "online" ? "netleave" : "quit"}">Done</button></div>`
       : `<div class="cover"><button class="btn big warm" data-act="next" ${canGo ? "" : "disabled"}>Next round<span class="sub">${nextSub}</span></button>${solo ? `<button class="btn big" data-act="quit">Done</button>` : ""}</div>`;
   }
+  const myRule = v.mode === "online" && friend && v.me === p.maker && p.phase === "play" && NET.snap && NET.snap.mine && NET.snap.mine.rule;
+  if (myRule) stage = `<div class="muted small">Your rule: <b>${esc(myRule)}</b></div>` + stage;
   const chips = solo ? "" : `<div class="who-row${p.people.length > 4 ? " many" : ""}">${p.people.map((i) => `<span class="pchip${i === p.cur && p.phase === "play" && !p.pending ? " cur" : ""}${i === p.maker ? " maker" : ""}${i === v.me ? " me" : ""}"><span>${nm(i)}${i === p.maker ? " ✎" : ""}</span><b>${p.scores[i]}</b></span>`).join("")}</div>`;
   const chip = solo ? `<span class="need">${lvName(p.level)}</span>` : `<span class="need" title="Points to win">First to ${p.target}</span>`;
-  const old = $("#word"), keep = old ? { v: old.value, f: document.activeElement === old } : null;
+  const old = $("#word") || $("#guess"), keep = old ? { id: old.id, v: old.value, f: document.activeElement === old } : null;
   paint(`<div class="game">
     <div class="topbar"><span class="rnd">${solo ? "Rule" : "Round"}<b>${p.round}</b></span><span class="phase">${phase}</span>${v.code ? `<span class="code-tag">${esc(v.code)}</span>` : ""}${chip}<span data-pf-mark="${v.mode === "online" ? "online" : "g"}">${Profile && Profile.markHTML ? Profile.markHTML(v.mode === "online" ? "online" : "g") : ""}</span><button class="q" data-act="rules" aria-label="How to play">?</button></div>
     ${chips}
@@ -378,8 +387,8 @@ function renderGame(keepInput) {
     ${tools}
     <div class="list-wrap">${listHTML(p, solo)}</div>
   </div>`);
-  const inp = $("#word");
-  if (inp && keep && (keepInput || keep.v)) { inp.value = keep.v; if (keep.f) inp.focus(); }
+  const inp = $("#word") || $("#guess");
+  if (inp && keep && keep.id === inp.id && (keepInput || keep.v)) { inp.value = keep.v; if (keep.f) inp.focus(); }
 }
 function renderPlay() {
   if (netPlaying() || L) { if (netPlaying()) home = "home"; return renderGame(); }
@@ -396,6 +405,11 @@ function ask(wIn) {
   err = ""; idea = null;
   if (inp) inp.value = "";
   act({ t: "ask", w });
+}
+function sendGuess() {
+  const g = ($("#guess") || {}).value || "";
+  if (g.trim().length < 2) { err = "Type your guess at the rule."; FX && FX.play("error"); renderGame(true); return; }
+  err = ""; guessing = false; act({ t: "guess", g });
 }
 function check() {
   const v = view(); if (!v || !v.p.test || !marks || marks.some((x) => x === null)) return;
@@ -438,8 +452,8 @@ function openRules() {
     <h4>Winning</h4><p>Each round won is a point. First to the points target wins (3 unless you change it).</p>
     <h4>Rules the game can pick</h4><ul><li><b>Easy:</b> starts or ends with a letter, has a letter, word length.</li><li><b>Medium:</b> no letter E, double letters, rare letters, exact lengths, vowels.</li><li><b>Hard:</b> same first and last letter, letters in ABC order, starts like the asker's name, and more.</li></ul>
     <p class="muted">Capitals, spaces and "a / an / the" don't count: "an Ice Cream" is the word icecream.</p>
-    <h4>A friend sets the rule</h4><p>One player types a rule of their own (anything, like "green things"), then taps Yes or No for each ask and Right or Wrong for each spoken guess. Whoever guesses it sets the next rule.</p>
-    <h4>Ways to play</h4><p><b>One phone:</b> pass it round. <b>Solo:</b> just you, in as few asks as you can. <b>Online:</b> one player makes a room, friends join with its code (or Find players).</p>`);
+    <h4>A friend sets the rule</h4><p>One player types a rule of their own (anything, like "green things"), then taps Yes or No for each ask and Right or Wrong for each guess (said out loud, or typed when online). Whoever guesses it sets the next rule.</p>
+    <h4>Ways to play</h4><p><b>Online: your own phones.</b> One player makes a room, friends join with Find players or its code. Everything is on screen, so it works apart too. <b>Together: one phone.</b> Pass it round. <b>Solo practice:</b> just you, in as few asks as you can.</p>`);
 }
 
 // ------------------------------------------------------------------ tabs + events
@@ -458,8 +472,12 @@ document.addEventListener("click", (e) => {
     else settings.target = clamp(settings.target + d, 1, 10, 3);
     saveSettings(); renderHome(); return;
   }
-  const sg = e.target.closest("[data-who],[data-level],[data-netlevel]");
+  const sg = e.target.closest("[data-who],[data-level],[data-netlevel],[data-netwho]");
   if (sg) {
+    if (sg.dataset.netwho) {   // online: the host makes the first rule
+      const s = NET.snap, o = Object.assign({}, s.options, { kind: sg.dataset.netwho === "friend" ? "friend" : "auto", maker: s.mySeat });
+      NET.room.setOptions(o).then((r) => { if (!r.ok) toast(r.message); }); return;
+    }
     if (sg.dataset.who) settings.who = sg.dataset.who;
     else if (sg.dataset.level != null) settings.level = +sg.dataset.level;
     else { const s = NET.snap; NET.room.setOptions(Object.assign({}, s.options, { level: +sg.dataset.netlevel })).then((r) => { if (!r.ok) toast(r.message); }); return; }
@@ -489,7 +507,13 @@ document.addEventListener("click", (e) => {
   else if (a === "setrule") { const r = $("#rule"); if (act({ t: "rule", text: r ? r.value : "" })) { uncovered = false; FX && FX.play("place"); } }
   else if (a === "ask") ask();
   else if (a === "ideas") { const v = view(); idea = ideas(v.p.asks.map((x) => x.key), Math.random); renderGame(true); }
-  else if (a === "guess") { err = ""; idea = null; act({ t: "guess" }); }
+  else if (a === "guess") {
+    err = ""; idea = null; const v = view();
+    if (v && v.mode === "online" && v.p.kind === "friend") { guessing = true; renderGame(); const g = $("#guess"); if (g) g.focus(); }
+    else act({ t: "guess" });
+  }
+  else if (a === "sendguess") sendGuess();
+  else if (a === "noguess") { guessing = false; err = ""; renderGame(); }
   else if (a === "giveup") { err = ""; idea = null; act({ t: "giveup" }); }
   else if (a === "check") check();
   else if (a === "judge") { err = ""; act({ t: "judge", yes: b.dataset.v === "1" }); }
@@ -508,6 +532,7 @@ document.addEventListener("input", (e) => {
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") closeSheet();
   if (e.key === "Enter" && e.target.id === "word") { e.preventDefault(); ask(); }
+  if (e.key === "Enter" && e.target.id === "guess") { e.preventDefault(); sendGuess(); }
   if (e.key === "Enter" && e.target.id === "rule") { e.preventDefault(); $("[data-act=setrule]").click(); }
   if (e.key === "Enter" && e.target.id === "netCode") { e.preventDefault(); netGo("join"); }
 });

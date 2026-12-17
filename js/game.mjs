@@ -76,6 +76,12 @@ export const game = {
     const t = a.t;
     if (t === "pass") {                                    // a computer playing an away player's seat, between rounds
       if (s.phase === "over" || s.phase === "won") { s.skip.push(seat); return s; }
+      if (s.phase === "rule") {   // an away maker: the next player makes the rule, the one after them asks first
+        const k = s.people.indexOf(s.maker), m = s.people.length;
+        s.maker = s.people[(k + 1) % m];
+        if (s.cur === s.maker) s.cur = s.starter = s.people[(k + 2) % m];
+        return s;
+      }
       throw new Error("That move isn't allowed now.");
     }
     if (t === "next" && s.phase === "over") {
@@ -106,7 +112,7 @@ export const game = {
       if (t === "verdict" && p.kind === "guess") {
         s.tries++; s.pending = null;
         if (a.right) { endRound(s, p.seat); return s; }
-        s.last = { seat: p.seat, said: true, right: 0, of: 0 }; s.cur = nextAsker(s, p.seat); return s;
+        s.last = { seat: p.seat, said: true, right: 0, of: 0 }; if (p.g) s.last.g = p.g; s.cur = nextAsker(s, p.seat); return s;
       }
       if (t === "giveup") { endRound(s, -1); return s; }
       throw new Error("Waiting for " + s.names[s.maker] + " to answer.");
@@ -123,7 +129,10 @@ export const game = {
       s.last = null; s.cur = nextAsker(s, seat); return s;
     }
     if (t === "guess" && !s.test) {
-      if (s.kind === "friend") { s.pending = { kind: "guess", seat }; return s; }
+      if (s.kind === "friend") {   // online the guess is typed (g) for the maker to read; in the same room it can be said out loud
+        s.pending = { kind: "guess", seat }; const g = clean(a.g, RULE_LEN); if (g) s.pending.g = g;
+        return s;
+      }
       s.test = { seat, words: pickTest(s.rule, s.names[seat], s.asks.map((x) => x.key), rng) };
       return s;
     }
@@ -154,6 +163,7 @@ export const game = {
   bot(ctx, seat, rng) {
     const p = ctx.pub;
     if (p.phase === "over" || p.phase === "won") return { t: "pass" };
+    if (p.kind === "friend" && seat === p.maker) return p.phase === "rule" ? { t: "pass" } : { t: "giveup" };   // can't make up or judge a rule
     if (p.test && p.test.seat === seat) return { t: "mark", marks: p.test.words.map(() => rng() < 0.5) };
     return { t: "ask", w: ideas(p.asks.map((x) => x.key), rng, 1)[0] };
   },
