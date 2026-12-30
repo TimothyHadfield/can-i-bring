@@ -65,7 +65,7 @@ try {
     const m = (await H.page.textContent(".stage")).match(/(\d) of 6/);
     const fm = await F.page.waitForFunction(() => (document.querySelector(".stage").textContent.match(/(\d) of 6/) || [])[1]).then((h) => h.jsonValue(), () => null);
     ok(m && fm === m[1], "both see how many were right: " + (m && m[1]) + " / " + fm);
-    await H.page.click("[data-act=giveup]");
+    await H.page.click("[data-act=giveup]"); await H.page.click("[data-act=giveup-yes]");
   }
   for (const p of [H, F]) await p.page.waitForSelector(".rule-box");
   const ruleText = (await H.page.textContent(".rule-box")).trim();

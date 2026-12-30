@@ -14,3 +14,7 @@
 - Brief: `manager-data/briefs/minigames-inperson-remote-brief-2026-12-16.md` (Tim: "make each one supported so that you can play in person well and easily, but also a remot option").
 - Gap found: "a friend sets the rule" was one phone only and its guesses were spoken. Now online too: lobby switch, maker types the rule on their own phone, judges asks and typed guesses on screen. Home wording shared with the other mini games; Solo moved to the links row.
 - Verified: unit 21 (new test seen failing first), mutation 28/28, local UI + challenge UI, new three-phone `tests/friend-online.mjs` locally and on live.
+
+## 2026-12-30 — new-user fixes, build 7 (builder, manager's brief)
+- Asked: Guess the rule had no cancel, Give up was one tap, the same mistake twice showed nothing, Back left the site. All fixed; `js/back.mjs` and `tests/back-ui.mjs` are the same files in all 8 mini games.
+- Caught on the way: "Back" on its own row made the 6-word test scroll, so it sits beside Check. A script that presses Back within a few ms of a tap beats the history entry (the test now waits 150 ms).

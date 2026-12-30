@@ -45,6 +45,24 @@ test("a wrong test says how many were right and passes the turn, no other penalt
   assert.equal(s.phase, "play"); assert.equal(s.scores[0], 0); assert.deepEqual(game.toAct(s), [1]);
 });
 
+test("a guess can be taken back: same player, nothing counted, the same 6 words until the next ask", () => {
+  let s = withRule(game.setup(2, {}, rng, seats(["Ana", "Ben"])), "end-r");
+  s = go(s, 0, { t: "guess" });
+  const words = s.test.words;
+  assert.throws(() => go(s, 1, { t: "unguess" }), /Not your turn/);
+  s = go(s, 0, { t: "unguess" });
+  assert.equal(s.test, null); assert.equal(s.tries, 0); assert.equal(s.last, null); assert.deepEqual(game.toAct(s), [0]);
+  assert.throws(() => go(s, 0, { t: "unguess" }), /isn't allowed/);
+  s = go(s, 0, { t: "guess" });
+  assert.deepEqual(s.test.words, words, "no new words by going back and forth");
+  s = go(s, 0, { t: "unguess" });
+  assert.ok(!JSON.stringify(game.publicView(s)).includes('"held"'), "the held words stay with the host");
+  s = go(s, 0, { t: "ask", w: "horse" }); s = go(s, 1, { t: "ask", w: "guitar" });
+  let changed = false;                             // after an ask the words are drawn again
+  for (let k = 0; k < 20 && !changed; k++) changed = go(s, 0, { t: "guess" }).test.words.join() !== words.join();
+  assert.ok(changed);
+});
+
 test("first to the points target (default 3) wins; play again resets", () => {
   let s = game.setup(2, {}, rng, seats(["Ana", "Ben"]));
   assert.equal(s.target, 3);

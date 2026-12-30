@@ -1,6 +1,14 @@
 # Can I Bring?: progress
 
 ## START HERE
+**Live now: build 7 (2026-12-30), fixes from a new-user test.** Older build notes follow.
+- **Back button** (`js/back.mjs`, the same file in all 8 mini games): the phone's Back closes what is open one layer at a time (rules, My stats, Settings, the Online screen) and asks "Quit this game?" / "Leave the room?" instead of leaving the site. `wireBack()` in app.mjs lists the layers: a new panel needs a line there.
+- **Guess the rule can be taken back:** "Back" beside Check, also in the friend's-rule mode on one phone (`unguess` in game.mjs). The same 6 words return until the next ask, so it can't be used to look for easier ones.
+- **Give up asks first** ("Give up?" Keep playing / Give up). **The same mistake twice** shows its message again (typing cleared it without telling the redraw check, `_h`).
+- Letter tails (g, p, y) on the small button lines are no longer cut.
+- Checks: `npm test` 22, mutation 29/29, new `tests/back-ui.mjs` 60 (fails on build 6). Not run: the two real-Firestore tests; Back in a live room on two real phones.
+- **Tim's calls (plainest built):** the three questions' wording, "Back" beside Check.
+
 Built 2026-12-16 by one builder from `Code Projects/manager-data/briefs/can-i-bring-brief-2026-12-16.md` (+ the 12-15 wave brief). Polished the same night from `manager-data/briefs/minigames-polish-brief-2026-12-16.md` (review: `docs/review-2026-12-16.md`). **Live, build 6** (Settings shows "Build 6"; build 4 = the polish, build 5 = "a cactus" not "cactus", build 6 = in person + remote pass, commit `bfeec26`, brief `manager-data/briefs/minigames-inperson-remote-brief-2026-12-16.md`).
 - **Build 6:** (1) **"A friend sets the rule" works online** (was one-phone only, and its guesses were spoken): the host picks "Game sets the rule / A friend sets it" in the lobby (friend needs 3+ people; the host makes the first rule). The maker types the rule on their own phone (no cover online; the others see "X makes up a secret rule"), sees "Your rule: ..." all round, taps Yes / No per ask, and reads each **typed guess** ("Ben: the rule is green stuff") to tap Right / Wrong. Guess online = a "The rule is..." box + Guess / Back (`guessing` in app.mjs); an empty guess is refused online, one phone still says it out loud. A wrong typed guess shows to all ("Ben's guess was wrong: green stuff"). `game.mjs`: `guess` takes optional `g` (kept on `pending.g` and `last.g`); an away maker's seat (kit computer) passes the rule-making to the next player (`pass` in phase rule; the one after them asks first) or, mid-round, gives the round up (no point). (2) Home wording shared by all 8 mini games: **"Online: your own phones"** (note "apart or in the same room") and **"Together: one phone"**; Online is now full width, so **Solo** moved to the links row as "Solo practice".
 

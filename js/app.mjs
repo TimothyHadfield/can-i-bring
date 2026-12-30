@@ -3,6 +3,7 @@
 // loaded only when someone opens the Online screen or comes back to a room.
 import { game, MIN_PLAYERS, MAX_PLAYERS, RULE_LEN } from "./game.mjs";
 import { wordKey, wordProblem, ideas, LEVELS, MAX_LEN } from "./rules.mjs";
+import { backButton, panels, askHTML } from "./back.mjs";
 
 const FX = window.FX, Profile = window.Profile;
 const ONLINE_URL = "./online.js?v=9e5f984d";   // node _online/tools/stamp.mjs
@@ -295,6 +296,7 @@ function testHTML(v, live) {
     ? `<div class="seg"><button class="y" data-mark="${i}" data-v="1" aria-pressed="${marks[i] === true}">Yes</button><button class="n" data-mark="${i}" data-v="0" aria-pressed="${marks[i] === false}">No</button></div>`
     : `<span></span>`}`).join("")}</div>`;
 }
+const BACK = `<button class="btn ghost" data-act="unguess">Back</button>`;   // undoes a stray tap on "Guess the rule"
 function renderGame(keepInput) {
   const v = view(); if (!v) return renderPlay();
   const p = v.p, names = p.names, solo = v.mode === "solo", friend = p.kind === "friend";
@@ -329,12 +331,13 @@ function renderGame(keepInput) {
         ${canMk ? `<div class="judge"><button class="btn big yes" data-act="verdict" data-v="1">Right</button><button class="btn big no" data-act="verdict" data-v="0">Wrong</button></div>` : ""}`;
     }
     say = `<div class="say"><div class="wait">Waiting for ${nm(mk)}</div></div>`;
+    if (q.kind === "guess" && v.mode !== "online") tools = `<div class="tools">${BACK}</div>`;
   } else if (p.phase === "play" && p.test) {
     const t = p.test, live = mine(v, t.seat);
     phase = solo ? "Your test" : nm(t.seat) + "'s test";
     stage = `<div class="hint">${live ? `<b>Prove you know the rule:</b> is each one a Yes or a No? All ${t.words.length} right wins${solo ? "" : " the round"}.` : `<b>${nm(t.seat)}</b> is marking these ${t.words.length} words.`}</div>${testHTML(v, live)}`;
     const done = live && marks && marks.every((x) => x !== null);
-    say = live ? `<div class="cover"><button class="btn big warm" data-act="check" ${done ? "" : "disabled"}>Check<span class="sub">${marks ? marks.filter((x) => x !== null).length : 0} of ${t.words.length} marked</span></button></div>` : `<div class="say"><div class="wait">Waiting for ${nm(t.seat)}</div></div>`;
+    say = live ? `<div class="cover"><button class="btn big warm" data-act="check" ${done ? "" : "disabled"}>Check<span class="sub">${marks ? marks.filter((x) => x !== null).length : 0} of ${t.words.length} marked</span></button>${BACK}</div>` : `<div class="say"><div class="wait">Waiting for ${nm(t.seat)}</div></div>`;
   } else if (p.phase === "play") {
     const real = p.asks.filter((x) => x.seat >= 0).length;
     phase = solo ? (real ? plural(real, "ask") : "Find the rule") : (myTurn && v.mode === "online" ? "Your turn" : nm(p.cur) + "'s turn");
@@ -514,7 +517,9 @@ document.addEventListener("click", (e) => {
   }
   else if (a === "sendguess") sendGuess();
   else if (a === "noguess") { guessing = false; err = ""; renderGame(); }
-  else if (a === "giveup") { err = ""; idea = null; act({ t: "giveup" }); }
+  else if (a === "unguess") { err = ""; act({ t: "unguess" }); }
+  else if (a === "giveup") openSheet(askHTML("Give up?", "Give up", "giveup-yes"));
+  else if (a === "giveup-yes") { closeSheet(); err = ""; idea = null; act({ t: "giveup" }); }
   else if (a === "check") check();
   else if (a === "judge") { err = ""; act({ t: "judge", yes: b.dataset.v === "1" }); }
   else if (a === "verdict") { err = ""; act({ t: "verdict", right: b.dataset.v === "1" }); }
@@ -527,7 +532,7 @@ document.addEventListener("change", (e) => {
 });
 document.addEventListener("input", (e) => {
   const n = e.target.closest("[data-name]"); if (n) { settings.names[+n.dataset.name] = n.value.slice(0, 12); saveSettings(); return; }
-  if (e.target.id === "word" && err) { err = ""; const el = $(".say-err"); if (el) el.textContent = ""; }
+  if (e.target.id === "word" && err) { err = ""; $("#v-play")._h = ""; const el = $(".say-err"); if (el) el.textContent = ""; }   // _h: paint() must draw the same message again
 });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") closeSheet();
@@ -536,6 +541,20 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && e.target.id === "rule") { e.preventDefault(); $("[data-act=setrule]").click(); }
   if (e.key === "Enter" && e.target.id === "netCode") { e.preventDefault(); netGo("join"); }
 });
+
+// ------------------------------------------------------------------ the phone's Back button
+function askLeave() {
+  if (netOn()) openSheet(askHTML("Leave the room?", "Leave", "netleave"));
+  else if (L.s.phase === "won" || (L.solo && L.s.phase === "over") || (Profile && Profile.isChallenge("g"))) quitLocal();   // a challenge game: quitLocal asks by itself
+  else openSheet(askHTML("Quit this game?", "Quit", "quit"));
+}
+function wireBack() {
+  backButton([
+    ...panels({ Profile, closeSheet, tab: () => tab, setTab }),
+    [() => L || netOn(), askLeave],
+    [() => !L && !netOn() && home !== "home", () => { home = "home"; renderPlay(); }],
+  ]);
+}
 
 // ------------------------------------------------------------------ boot
 function boot() {
@@ -554,7 +573,7 @@ function boot() {
   const saved = store.get("canibring:game", null);
   if (saved && saved.s && saved.s.v === 1 && Array.isArray(saved.s.people)) { L = saved; seenKey = "l:" + L.gid + ":" + L.s.gameNo + ":" + L.s.round; seenAsks = L.s.asks.length; } else store.del("canibring:game");
   if (Profile) { try { Profile.settle(!!L, "g"); } catch (e) { /* ignore */ } }
-  setTab("play");
+  setTab("play"); wireBack();
   try { if (localStorage.getItem("online.can-i-bring")) loadNet().then((o) => o.resume()).catch(() => {}); } catch (e) { /* no storage */ }
   if (window.PWA) PWA.safeToReload = () => !netOn() && !$(".sheet-back") && (!L || L.s.phase === "over" || L.s.phase === "won") && !(document.activeElement && document.activeElement.closest && document.activeElement.closest("input"));
   window.CanIBring = { get L() { return L; }, get snap() { return NET.snap; }, settings, game };

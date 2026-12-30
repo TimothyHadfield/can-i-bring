@@ -30,6 +30,7 @@ const M = [
   ["js/game.mjs", "if (s.kind === \"friend\" && s.reveal && s.reveal.by >= 0) s.maker = s.reveal.by;", "", "winner doesn't set the next rule"],
   ["js/game.mjs", "const askers = (s) => s.people.filter((i) => i !== s.maker);", "const askers = (s) => s.people;", "the maker gets turns"],
   ["js/game.mjs", "seats[i].kind !== \"computer\" && ", "", "computer seats play"],
+  ["js/game.mjs", "words: h || pickTest(", "words: pickTest(", "Back and forth deals new test words"],
   ["js/game.mjs", "people.length === 1 ? 0 :", "people.length === 0 ? 0 :", "solo has a points target"],
 ];
 let caught = 0, total = 0;

@@ -19,7 +19,7 @@ function nextAsker(s, seat) {
 }
 
 function newRound(s, rng) {
-  s.round++; s.asks = []; s.test = null; s.pending = null; s.last = null; s.reveal = null; s.tries = 0; s.skip = [];
+  s.round++; s.asks = []; s.test = null; s.held = null; s.pending = null; s.last = null; s.reveal = null; s.tries = 0; s.skip = [];
   const a = askers(s);
   s.cur = s.starter = s.round === 1 || !a.includes(s.starter) ? a[0] : nextAsker(s, s.starter);
   if (s.kind === "auto") {
@@ -114,6 +114,7 @@ export const game = {
         if (a.right) { endRound(s, p.seat); return s; }
         s.last = { seat: p.seat, said: true, right: 0, of: 0 }; if (p.g) s.last.g = p.g; s.cur = nextAsker(s, p.seat); return s;
       }
+      if (t === "unguess" && p.kind === "guess") { s.pending = null; return s; }
       if (t === "giveup") { endRound(s, -1); return s; }
       throw new Error("Waiting for " + s.names[s.maker] + " to answer.");
     }
@@ -133,15 +134,19 @@ export const game = {
         s.pending = { kind: "guess", seat }; const g = clean(a.g, RULE_LEN); if (g) s.pending.g = g;
         return s;
       }
-      s.test = { seat, words: pickTest(s.rule, s.names[seat], s.asks.map((x) => x.key), rng) };
+      const h = s.held && s.held.seat === seat && s.held.asks === s.asks.length ? s.held.words : null;
+      s.test = { seat, words: h || pickTest(s.rule, s.names[seat], s.asks.map((x) => x.key), rng) };
       return s;
+    }
+    if (t === "unguess" && s.test) {   // back to asking; the same 6 words come back until the next ask, so it can't be used to fish for easy ones
+      s.held = { seat, asks: s.asks.length, words: s.test.words }; s.test = null; return s;
     }
     if (t === "mark" && s.test) {
       const m = a.marks;
       if (!Array.isArray(m) || m.length !== s.test.words.length || m.some((x) => typeof x !== "boolean")) throw new Error("Mark every word Yes or No.");
       s.tries++;
       const right = s.test.words.filter((w, i) => answer(s.rule, w, s.names[seat]) === m[i]).length, of = s.test.words.length;
-      s.test = null;
+      s.test = null; s.held = null;
       if (right === of) { endRound(s, seat); return s; }
       s.last = { seat, right, of }; s.cur = nextAsker(s, seat); return s;
     }
