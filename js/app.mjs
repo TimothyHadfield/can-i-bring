@@ -218,7 +218,7 @@ function renderHome() {
   const n = settings.players, friend = settings.who === "friend";
   const names = `<div class="names">${Array.from({ length: n }, (_, i) => `<input class="txt" data-name="${i}" maxlength="12" placeholder="Player ${i + 1}" value="${esc(settings.names[i] || "")}" aria-label="Name of player ${i + 1}">`).join("")}</div>`;
   paint(`<div class="setup">
-    <div class="hero"><img src="icon.svg" alt=""><h1>Can I Bring?</h1></div>
+    <div class="hero"><a class="hub" href="../" aria-label="All games"><img src="icon.svg" alt=""></a><img src="icon.svg" alt=""><h1>Can I Bring?</h1></div>
     <button class="btn big warm" data-act="online">Online: your own phones<span class="sub">apart or in the same room</span></button>
     <div class="lbl-row"><span class="label">Together: one phone</span><button class="q" data-act="rules" aria-label="How to play">?</button></div>
     ${seg("who", settings.who, [["game", "Game sets the rule"], ["friend", "A friend sets it"]])}
@@ -236,7 +236,7 @@ function renderHome() {
 function renderSoloHome() {
   const nm = settings.soloName || (Profile && Profile.name) || "";
   paint(`<div class="setup">
-    <div class="hero"><img src="icon.svg" alt=""><h1>Can I Bring?</h1></div>
+    <div class="hero"><a class="hub" href="../" aria-label="All games"><img src="icon.svg" alt=""></a><img src="icon.svg" alt=""><h1>Can I Bring?</h1></div>
     <p class="muted small" style="text-align:center;margin:0">Just you and a hidden rule. Find it in as few asks as you can.</p>
     <span class="label">Rules</span>
     ${seg("level", settings.level, LV)}
@@ -275,7 +275,7 @@ function renderOnlineHome() {
       ${NET.msg ? `<p class="bad small" style="text-align:center">${esc(NET.msg)}</p>` : ""}
       <button class="btn small ghost" data-act="home">Back</button>`;
   }
-  paint(`<div class="setup"><div class="hero"><img src="icon.svg" alt=""><h1>Can I Bring?</h1></div>${body}</div>`);
+  paint(`<div class="setup"><div class="hero"><a class="hub" href="../" aria-label="All games"><img src="icon.svg" alt=""></a><img src="icon.svg" alt=""><h1>Can I Bring?</h1></div>${body}</div>`);
   if (!s && !NET.finder) loadNet().catch(() => {});   // brings the "Find players" button
 }
 
@@ -382,7 +382,7 @@ function renderGame(keepInput) {
   const chip = solo ? `<span class="need">${lvName(p.level)}</span>` : `<span class="need" title="Points to win">First to ${p.target}</span>`;
   const old = $("#word") || $("#guess"), keep = old ? { id: old.id, v: old.value, f: document.activeElement === old } : null;
   paint(`<div class="game">
-    <div class="topbar"><span class="rnd">${solo ? "Rule" : "Round"}<b>${p.round}</b></span><span class="phase">${phase}</span>${v.code ? `<span class="code-tag">${esc(v.code)}</span>` : ""}${chip}<span data-pf-mark="${v.mode === "online" ? "online" : "g"}">${Profile && Profile.markHTML ? Profile.markHTML(v.mode === "online" ? "online" : "g") : ""}</span><button class="q" data-act="rules" aria-label="How to play">?</button></div>
+    <div class="topbar"><a class="hub" href="../" aria-label="All games"><img src="icon.svg" alt=""></a><span class="rnd">${solo ? "Rule" : "Round"}<b>${p.round}</b></span><span class="phase">${phase}</span>${v.code ? `<span class="code-tag">${esc(v.code)}</span>` : ""}${chip}<span data-pf-mark="${v.mode === "online" ? "online" : "g"}">${Profile && Profile.markHTML ? Profile.markHTML(v.mode === "online" ? "online" : "g") : ""}</span><button class="q" data-act="rules" aria-label="How to play">?</button></div>
     ${chips}
     <div class="stage${stageCls}" style="${stageVar}" aria-live="polite">${stage}</div>
     ${say}
