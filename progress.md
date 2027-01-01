@@ -1,7 +1,8 @@
 # Can I Bring?: progress
 
 ## START HERE
-**Live now: build 7 (2026-12-30), fixes from a new-user test.** Older build notes follow.
+**Live now: build 15 (2027-01-01), the current shared kits** (online e980ca45, profile 2.5.2, fx 1.0.4). Back calls off a join that is still waiting for the host (`NET.joining`), and leaving it says nothing. Checks: `manager-data/briefs/kit-rollout-2026-12-31.md`.
+**Build 7 (2026-12-30), fixes from a new-user test.** Older build notes follow.
 - **Back button** (`js/back.mjs`, the same file in all 8 mini games): the phone's Back closes what is open one layer at a time (rules, My stats, Settings, the Online screen) and asks "Quit this game?" / "Leave the room?" instead of leaving the site. `wireBack()` in app.mjs lists the layers: a new panel needs a line there.
 - **Guess the rule can be taken back:** "Back" beside Check, also in the friend's-rule mode on one phone (`unguess` in game.mjs). The same 6 words return until the next ask, so it can't be used to look for easier ones.
 - **Give up asks first** ("Give up?" Keep playing / Give up). **The same mistake twice** shows its message again (typing cleared it without telling the redraw check, `_h`).

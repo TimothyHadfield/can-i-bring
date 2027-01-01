@@ -18,3 +18,6 @@
 ## 2026-12-30 — new-user fixes, build 7 (builder, manager's brief)
 - Asked: Guess the rule had no cancel, Give up was one tap, the same mistake twice showed nothing, Back left the site. All fixed; `js/back.mjs` and `tests/back-ui.mjs` are the same files in all 8 mini games.
 - Caught on the way: "Back" on its own row made the 6-word test scroll, so it sits beside Check. A script that presses Back within a few ms of a tap beats the history entry (the test now waits 150 ms).
+
+## 2027-01-01 — shared kits, build 15 (builder rollout-C)
+- online e980ca45, profile 2.5.2, fx 1.0.4; Back calls off a join in progress, no message after leaving one.
